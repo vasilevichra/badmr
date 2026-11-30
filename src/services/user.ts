@@ -182,6 +182,15 @@ class User {
   setTg = (id: number, tg: string | null) => this.user.setTg(id, tg);
   setTgUsername = (id: number, username: string | null) => this.user.setTgUsername(id, username);
 
+  /** Аватар из мессенджера (клик по картинке в строке VK/TG): новая запись
+   *  в историю user_pic; та же картинка последней — ничего не пишем
+   *  (повторный клик не плодит записи). */
+  setPic = async (id: number, pic: string): Promise<void> => {
+    const latest = this.user.getLatestPic(id);
+    if (latest?.pic === pic) return;
+    await this.user.addPic(id, pic);
+  };
+
   /** Аватар VK для карточки: тянется один раз (vk_photo NULL → users.get),
    *  сбой VK молча пропускается — следующий просмотр повторит попытку. */
   refreshVkPhoto = async (id: number): Promise<void> => {

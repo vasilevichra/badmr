@@ -625,6 +625,34 @@ describe("User", () => {
     });
   });
 
+  describe("setPic, getById pic", () => {
+    it("должен сделать картинку аватаром карточки", async () => {
+      const id = await mkUser(1, 500);
+      await userService.setPic(id, "https://example.org/a.jpg");
+
+      assert.strictEqual((await userService.getById(id) as { pic: string }).pic, "https://example.org/a.jpg");
+    });
+
+    it("должен брать последнюю запись истории user_pic", async () => {
+      const id = await mkUser(1, 500);
+      await userService.setPic(id, "https://example.org/a.jpg");
+      await userService.setPic(id, "data:image/jpeg;base64,AAA");
+
+      assert.strictEqual((await userService.getById(id) as { pic: string }).pic, "data:image/jpeg;base64,AAA");
+    });
+
+    it("должен игнорировать повторную установку той же картинки", async () => {
+      const id = await mkUser(1, 500);
+      await userService.setPic(id, "https://example.org/a.jpg");
+      await userService.setPic(id, "https://example.org/a.jpg");
+
+      const db = new DatabaseSync(testDbPath(), {enableForeignKeyConstraints: false});
+      const rows = db.prepare(`SELECT pic FROM user_pic WHERE user_id = ?`).all(id) as { pic: string }[];
+      db.close();
+      assert.deepStrictEqual(rows.map((r) => r.pic), ["https://example.org/a.jpg"]);
+    });
+  });
+
   describe("getDaysUntilBirthday", () => {
     it("должен вернуть количество дней до дня рождения в допустимом диапазоне", async () => {
       const id = await mkUser(1, 500);
