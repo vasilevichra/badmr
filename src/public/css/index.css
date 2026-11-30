@@ -1993,9 +1993,16 @@ body.phone .select-board-score {
 }
 
 /* в строке ЛАБ с аватаром baseline не работает (у картинки его нет) —
-   выравнивание по центру, как в строках мессенджеров */
+   выравнивание по центру, как в строках мессенджеров; gap гасим — иначе
+   к 7px отступа аватара добавляется лишний, и логин отлипает от картинки */
 .pw-lab-row:has(.pw-msgr-avatar) {
   align-items: center;
+  gap: 0;
+}
+
+/* вместо погашенного gap — отступ только между плашкой и аватаром */
+.pw-lab-row:has(.pw-msgr-avatar) .pw-msgr-avatar {
+  margin-left: 0.5rem;
 }
 
 .pw-lab-row .player-window-link {
