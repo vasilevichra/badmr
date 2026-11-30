@@ -4269,8 +4269,14 @@ body.desktop:has(> #footer.fixed-bottom) {
   white-space: nowrap;
 }
 
+/* на телефоне карточки на всю ширину списка: имя прижимаем к левому краю
+   (space-between центрирует его в пустоте), кружок места уходит к счёту */
+body.phone .tournament-bracket-team .tournament-bracket-team-name {
+  flex: 1;
+}
+
 /* итоговое место команды (в её последнем матче котла): кружок с цифрой
-   у имени; 1–3 — призёры (зелёный), остальные — нейтральный серый */
+   у имени; 1–3 — призёры (зелёные), остальные — нейтральный серый */
 .tournament-bracket-team-place {
   flex: none;
   min-width: 18px;
