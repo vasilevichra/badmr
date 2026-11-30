@@ -4269,9 +4269,9 @@ body.desktop:has(> #footer.fixed-bottom) {
   white-space: nowrap;
 }
 
-/* на телефоне карточки на всю ширину списка: имя прижимаем к левому краю
-   (space-between центрирует его в пустоте), кружок места уходит к счёту */
-body.phone .tournament-bracket-team .tournament-bracket-team-name {
+/* имя прижато к полоске слева (space-between центрирует его в пустоте
+   широкой карточки), кружок места — у счёта справа */
+.tournament-bracket-team .tournament-bracket-team-name {
   flex: 1;
 }
 
