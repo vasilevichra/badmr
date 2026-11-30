@@ -2211,7 +2211,7 @@ body.phone .select-board-score {
 }
 
 .pw-stat-sub {
-  font-size: 0.63rem;
+  font-size: 0.72rem;
   font-weight: 400; /* внутри жирного значения — возвращаем обычную насыщенность */
   color: var(--bs-secondary-color);
   white-space: nowrap;
