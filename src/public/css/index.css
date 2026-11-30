@@ -1995,13 +1995,13 @@ body.phone .select-board-score {
 /* в строке ЛАБ с аватаром baseline не работает (у картинки его нет) —
    выравнивание по центру, как в строках мессенджеров; gap гасим — иначе
    к 7px отступа аватара добавляется лишний, и логин отлипает от картинки */
-.pw-lab-row:has(.pw-msgr-avatar) {
+.pw-lab-row:has(.pw-msgr-avatar, .pw-msgr-ico) {
   align-items: center;
   gap: 0;
 }
 
 /* вместо погашенного gap — отступ только между плашкой и аватаром */
-.pw-lab-row:has(.pw-msgr-avatar) .pw-msgr-avatar {
+.pw-lab-row:has(.pw-msgr-avatar, .pw-msgr-ico) .pw-msgr-avatar {
   margin-left: 0.5rem;
 }
 
@@ -2009,14 +2009,12 @@ body.phone .select-board-score {
   font-size: inherit;
 }
 
-/* значок «ЛАБ» перед ссылкой аккаунта: маленькая серая плашка */
-.pw-lab-badge {
+/* значки мессенджеров и ЛАБ вместо текстовых бейджей: цвет — как у текста,
+   размер — чуть выше строки значения */
+.pw-msgr-ico {
   flex: 0 0 auto;
-  padding: 0.1rem 0.4rem;
-  border: 1px solid var(--bs-border-color);
-  border-radius: 0.4rem;
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
+  width: 15px;
+  height: 15px;
   color: var(--bs-secondary-color);
 }
 
