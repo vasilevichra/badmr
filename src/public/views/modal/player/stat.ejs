@@ -6,8 +6,5 @@
    // cls — дополнительный класс плитки (ширина в bento-сетке) %>
 <div class="pw-tile pw-stat<%= cls ? ' ' + cls : '' %>">
     <div class="pw-stat-cap"><%= cap %></div>
-    <% // скобочная часть значения («7 (32%)») — нежирная: она поясняющая;
-       // процент в регэкспе записан как \u0025, чтобы литеральный символ
-       // процента не путал EJS-лексер (он ищет конец тега по нему) %>
-    <div class="pw-stat-val<%= val_class ? ' ' + val_class : '' %>"><span class="pw-stat-main"><%- String(val).replace(/\s*\((\d+(?:\.\d+)?)\u0025\)$/, '<span class="pw-stat-paren">($1%)</span>') %></span><% if (sub !== '') { %><span class="pw-stat-sub">/ <%- sub %></span><% } %></div>
+    <div class="pw-stat-val<%= val_class ? ' ' + val_class : '' %>"><span class="pw-stat-main"><%- val %></span><% if (sub !== '') { %><span class="pw-stat-sub">/ <%- sub %></span><% } %></div>
 </div>

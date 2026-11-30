@@ -2217,11 +2217,6 @@ body.phone .select-board-score {
   white-space: nowrap;
 }
 
-/* скобочная часть главного значения («7 (32%)») — нежирная */
-.pw-stat-paren {
-  font-weight: 400;
-}
-
 /* мобила: карточки команд групп — одинаковые, на всю ширину экрана
    (col-auto иначе сжимается под содержимое, и команды выглядят рвано) */
 @media (max-width: 991.98px) {
@@ -2256,6 +2251,16 @@ body.phone .select-board-score {
 
   .pw-stat {
     grid-column: span 6;
+  }
+
+  /* статистика: шрифт мельче, чтобы значение и «за всё время»
+     умещались в половинную плитку одной строкой (на десктопе — 1.1rem) */
+  .pw-stat-val {
+    font-size: 0.95rem;
+  }
+
+  .pw-stat-sub {
+    font-size: 0.6rem;
   }
 
   .pw-avatar {
