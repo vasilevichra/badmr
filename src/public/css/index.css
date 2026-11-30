@@ -1992,6 +1992,12 @@ body.phone .select-board-score {
   min-height: 30px;
 }
 
+/* в строке ЛАБ с аватаром baseline не работает (у картинки его нет) —
+   выравнивание по центру, как в строках мессенджеров */
+.pw-lab-row:has(.pw-msgr-avatar) {
+  align-items: center;
+}
+
 .pw-lab-row .player-window-link {
   font-size: inherit;
 }

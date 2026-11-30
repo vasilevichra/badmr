@@ -105,7 +105,7 @@
                             <% // аккаунт ЛАБ: ссылкой, рейтинги — дублируются из плашки
                                // рейтинга справа; строка скрыта целиком, если нет аккаунта %>
                             <div class="pw-fact pw-lab-row">
-                                <% if (user.pic) { %><img class="pw-msgr-avatar" src="<% if (user.pic.slice(0, 4) === 'http' || user.pic.slice(0, 5) === 'data:') { %><%= user.pic %><% } else { %>data:image/png;base64, <%= user.pic %><% } %>" alt="ЛАБ"><% } else { %><span class="pw-lab-badge">ЛАБ</span><% } %><a class="player-window-link link-body-emphasis link-offset-2" href="https://badminton4u.ru/players/<%= user.site_id %>" target="_blank" rel="noopener noreferrer"><%= user.site_login || user.site_id %></a>
+                                <span class="pw-lab-badge">ЛАБ</span><% if (user.pic) { %><img class="pw-msgr-avatar" src="<% if (user.pic.slice(0, 4) === 'http' || user.pic.slice(0, 5) === 'data:') { %><%= user.pic %><% } else { %>data:image/png;base64, <%= user.pic %><% } %>" alt=""><% } %><a class="player-window-link link-body-emphasis link-offset-2" href="https://badminton4u.ru/players/<%= user.site_id %>" target="_blank" rel="noopener noreferrer"><%= user.site_login || user.site_id %></a>
                                 <% if (user.rating_1 || user.rating_2) { %>
                                 <span class="pw-fact-v"><math class="text-secondary">
                                     <% if (user.rating_1) { %>
