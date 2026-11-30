@@ -4400,14 +4400,17 @@ body.desktop:has(> #footer.fixed-bottom) {
 }
 
 body.phone .tournament-bracket-upper,
-body.phone .tournament-bracket-pocket-rounds {
+body.phone .tournament-bracket-pocket:not([data-lines]) {
   display: none;
 }
 
-/* на телефоне десктопные секции карманов целиком скрыты — их заголовки
-   дублируются в мобильном списке */
-body.phone .tournament-bracket-pocket {
-  display: none;
+/* серверная реконструкция архива ([data-lines]) на телефоне не прячется,
+   а перестраивается: колонки кругов — столбиком, как мобильный список
+   клиентского рендера (renderBracketMobile); заголовки кругов остаются */
+body.phone .tournament-bracket-pocket[data-lines] .tournament-bracket-pocket-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 body.phone .tournament-bracket-mobile {
@@ -4421,6 +4424,21 @@ body.phone .tournament-bracket-pocket-mobile {
 }
 
 body.phone .tournament-bracket-pocket-mobile::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 10px;
+  border-top: 2px dashed var(--bs-border-color);
+}
+
+/* доигровки серверной реконструкции на телефоне — та же пунктирная
+   стрелка слева, что у мобильных карточек клиентского рендера */
+body.phone .tournament-bracket-pocket[data-lines] .tournament-bracket-match-cons {
+  margin-left: 14px;
+}
+
+body.phone .tournament-bracket-pocket[data-lines] .tournament-bracket-match-cons::before {
   content: '';
   position: absolute;
   left: -14px;
