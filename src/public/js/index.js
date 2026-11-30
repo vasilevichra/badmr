@@ -504,6 +504,17 @@ $(document).ready(() => {
           .fail(() => {});
     });
 
+    // клик по аватару мессенджера (VK/TG): предлагаем сделать картинку
+    // аватаром игрока — запись в историю user_pic, карточка перезагружается
+    $('#player-window').on('click', '.pw-msgr-avatar-set', function () {
+      const img = $(this);
+      const userId = img.data('user-id');
+      confirmAction('Сделать эту картинку аватаром игрока?', () =>
+          $.post(`/api/users/pic/${userId}`, {pic: img.attr('src')})
+              .done(() => openPlayerWindow(userId))
+              .fail(() => {}));
+    });
+
   }
 
   // название турнира в шапке (hero) редактируется по клику под админом:

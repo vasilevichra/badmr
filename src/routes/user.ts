@@ -174,6 +174,16 @@ router.post('/tg-bind/start', ensureLoggedIn(), (req, res) => {
   res.promise(tgBot.startBind(Number((req as unknown as { user: { id: number } }).user.id)));
 });
 
+// аватар карточки из мессенджера: клик по картинке в строке VK/TG
+// предлагает замену; пишем в историю user_pic — карточка берёт последнюю
+router.post('/pic/:id', ensureLoggedIn(), (req, res) => {
+  const pic = String(req.body.pic || '');
+  if (!/^(https:\/\/|data:image\/)/.test(pic)) {
+    return res.status(400).json({error: 'нужна ссылка https или data-URI картинки'});
+  }
+  res.promise(userService.setPic(Number(req.params.id), pic));
+});
+
 router.get('/tg-bind/status', ensureLoggedIn(), (req, res) => {
   res.promise(Promise.resolve(
       {bound: tgBot.isBound(Number((req as unknown as { user: { id: number } }).user.id))},

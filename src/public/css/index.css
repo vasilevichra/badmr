@@ -2031,6 +2031,15 @@ body.phone .select-board-score {
   align-items: center;
 }
 
+/* аватар мессенджера как кнопка: клик предлагает сделать картинку аватаром */
+.pw-msgr-avatar-set {
+  cursor: pointer;
+}
+
+.pw-msgr-avatar-set:hover {
+  box-shadow: 0 0 0 2px var(--bs-primary);
+}
+
 /* плитка «Шанс ему проиграть»: строки в стиле «Шанс с ним выиграть»,
    высота по содержимому (задаёт align-items: start у .pw-grid) */
 .pw-tile-worst {

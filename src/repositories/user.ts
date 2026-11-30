@@ -70,7 +70,8 @@ class User {
                 u.birthday,
                 cast(strftime('%Y.%m%d', 'now') - strftime('%Y.%m%d', u.birthday) AS INT) AS age,
                 u.sex,
-                coalesce(up.pic, ul.img)                                                  AS pic,
+                coalesce((SELECT pic FROM user_pic WHERE user_id = u.id ORDER BY id DESC LIMIT 1),
+                         ul.img)                                                     AS pic,
                 c.name                                                                    AS city,
                 u.city_id,
                 u.shortname,
@@ -87,7 +88,6 @@ class User {
                 ul.site_id,
                 ul.club
          FROM user u
-                  LEFT OUTER JOIN user_pic up ON u.id = up.user_id
                   LEFT OUTER JOIN user_lab ul ON u.id = ul.user_id
                   LEFT OUTER JOIN city c ON c.id = u.city_id
          WHERE u.id = ?`,
@@ -570,6 +570,19 @@ class User {
   /** Ссылка на аватар VK (лениво тянется users.get при просмотре карточки). */
   setVkPhoto(id: number, photo: string | null) {
     return this.db.run(`UPDATE user SET vk_photo = ? WHERE id = ?`, [photo, id]);
+  }
+
+  /** Последний аватар в истории user_pic — его показывает карточка. */
+  getLatestPic(id: number) {
+    return this.db.get<{ pic: string }>(
+        `SELECT pic FROM user_pic WHERE user_id = ? ORDER BY id DESC LIMIT 1`,
+        [id]
+    );
+  }
+
+  /** Новая запись в истории user_pic: аватар карточки берётся из последней. */
+  addPic(userId: number, pic: string) {
+    return this.db.run(`INSERT INTO user_pic (user_id, pic) VALUES (?, ?)`, [userId, pic]);
   }
 
   /** Аватар Telegram (data-URI base64, лениво тянется при просмотре карточки). */

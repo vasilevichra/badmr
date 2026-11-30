@@ -173,6 +173,32 @@ describe("User routes", () => {
     });
   });
 
+  describe("POST /pic/:id", () => {
+    it("должен сохранить картинку аватара из мессенджера", async () => {
+      const id = await createUser();
+
+      const res = await fetch(`${base}/pic/${id}`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({pic: "https://example.org/a.jpg"}),
+      });
+      assert.strictEqual(res.status, 200);
+      const rows = db.all<{ pic: string }>(`SELECT pic FROM user_pic WHERE user_id = ?`, [id]);
+      assert.deepStrictEqual(rows, [{pic: "https://example.org/a.jpg"}]);
+    });
+
+    it("должен отклонить картинку не из https и не data-URI", async () => {
+      const id = await createUser();
+
+      const res = await fetch(`${base}/pic/${id}`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({pic: "javascript:alert(1)"}),
+      });
+      assert.strictEqual(res.status, 400);
+    });
+  });
+
   describe("GET /select/:city_id", () => {
     it("должен вернуть id и имя пользователей города", async () => {
       const id = await createUser();

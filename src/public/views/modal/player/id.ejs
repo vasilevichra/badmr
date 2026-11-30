@@ -105,7 +105,7 @@
                             <% // аккаунт ЛАБ: ссылкой, рейтинги — дублируются из плашки
                                // рейтинга справа; строка скрыта целиком, если нет аккаунта %>
                             <div class="pw-fact pw-lab-row">
-                                <span class="pw-lab-badge">ЛАБ</span><a class="player-window-link link-body-emphasis link-offset-2" href="https://badminton4u.ru/players/<%= user.site_id %>" target="_blank" rel="noopener noreferrer"><%= user.site_login || user.site_id %></a>
+                                <% if (user.pic) { %><img class="pw-msgr-avatar" src="<% if (user.pic.slice(0, 4) === 'http' || user.pic.slice(0, 5) === 'data:') { %><%= user.pic %><% } else { %>data:image/png;base64, <%= user.pic %><% } %>" alt="ЛАБ"><% } else { %><span class="pw-lab-badge">ЛАБ</span><% } %><a class="player-window-link link-body-emphasis link-offset-2" href="https://badminton4u.ru/players/<%= user.site_id %>" target="_blank" rel="noopener noreferrer"><%= user.site_login || user.site_id %></a>
                                 <% if (user.rating_1 || user.rating_2) { %>
                                 <span class="pw-fact-v"><math class="text-secondary">
                                     <% if (user.rating_1) { %>
@@ -122,7 +122,7 @@
                             <% // мессенджеры: id привязок — строками после ЛАБ;
                                // кнопки — только в своей карточке: роут действует на req.user %>
                             <div class="pw-fact">
-                                <span class="pw-lab-badge">VK</span><span class="pw-fact-v"><span class="pw-msgr text-secondary<% if (!user.vk_id) { %> opacity-50<% } %>"><% if (user.vk_id) { %><% // клик по id — страница VK; слева вместо плашки — аватар, если он уже получен %><% if (user.vk_photo) { %><img class="pw-msgr-avatar" src="<%= user.vk_photo %>" alt=""><% } %><a class="link-secondary link-underline-opacity-0" href="https://vk.com/id<%= user.vk_id %>" target="_blank" rel="noopener noreferrer"><%= user.vk_id %></a><% } else if (login && login.id === user.id) { %>&mdash;<% } else { %>не привязан<% } %></span></span>
+                                <span class="pw-lab-badge">VK</span><span class="pw-fact-v"><span class="pw-msgr text-secondary<% if (!user.vk_id) { %> opacity-50<% } %>"><% if (user.vk_id) { %><% // клик по id — страница VK; слева вместо плашки — аватар, если он уже получен %><% if (user.vk_photo) { %><img class="pw-msgr-avatar<% if (login) { %> pw-msgr-avatar-set<% } %>" src="<%= user.vk_photo %>" alt=""<% if (login) { %> data-user-id="<%= user.id %>" title="сделать аватаром"<% } %>><% } %><a class="link-secondary link-underline-opacity-0" href="https://vk.com/id<%= user.vk_id %>" target="_blank" rel="noopener noreferrer"><%= user.vk_id %></a><% } else if (login && login.id === user.id) { %>&mdash;<% } else { %>не привязан<% } %></span></span>
                                 <% if (login && login.id === user.id) { %>
                                     <% if (!user.vk_id) { %>
                                     <a class="btn-vk-bind btn btn-sm btn-outline-secondary pw-chip-btn" href="/api/auth/vk">Привязать</a>
@@ -132,7 +132,7 @@
                                 <% } %>
                             </div>
                             <div class="pw-fact">
-                                <span class="pw-lab-badge">TG</span><span class="pw-fact-v"><span class="pw-msgr text-secondary<% if (!user.tg_id) { %> opacity-50<% } %>"><% if (user.tg_id) { %><% // клик — чат в Telegram: по @username (бот видит его при привязке); без username — просто id %><% if (user.tg_photo) { %><img class="pw-msgr-avatar" src="<%= user.tg_photo %>" alt=""><% } %><% if (user.tg_username) { %><a class="link-secondary link-underline-opacity-0" href="https://t.me/<%= user.tg_username %>" target="_blank" rel="noopener noreferrer">@<%= user.tg_username %></a><% } else { %><%= user.tg_id %><% } %><% } else if (login && login.id === user.id) { %>&mdash;<% } else { %>не привязан<% } %></span></span>
+                                <span class="pw-lab-badge">TG</span><span class="pw-fact-v"><span class="pw-msgr text-secondary<% if (!user.tg_id) { %> opacity-50<% } %>"><% if (user.tg_id) { %><% // клик — чат в Telegram: по @username (бот видит его при привязке); без username — просто id %><% if (user.tg_photo) { %><img class="pw-msgr-avatar<% if (login) { %> pw-msgr-avatar-set<% } %>" src="<%= user.tg_photo %>" alt=""<% if (login) { %> data-user-id="<%= user.id %>" title="сделать аватаром"<% } %>><% } %><% if (user.tg_username) { %><a class="link-secondary link-underline-opacity-0" href="https://t.me/<%= user.tg_username %>" target="_blank" rel="noopener noreferrer">@<%= user.tg_username %></a><% } else { %><%= user.tg_id %><% } %><% } else if (login && login.id === user.id) { %>&mdash;<% } else { %>не привязан<% } %></span></span>
                                 <% if (login && login.id === user.id) { %>
                                     <% if (!user.tg_id) { %>
                                     <button class="btn-tg-bind btn btn-sm btn-outline-secondary pw-chip-btn" data-user-id="<%= user.id %>">Привязать</button>
