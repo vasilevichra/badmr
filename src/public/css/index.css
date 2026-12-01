@@ -2333,6 +2333,12 @@ body.phone .select-board-score {
     font-size: 0.75rem;
     margin-top: -0.7rem !important;
   }
+
+  /* без рейтингов ЛАБ добор снизу (откалиброван под связку с ЛАБ)
+     не нужен: цифра одна — центрируем по вертикали плашки, как на десктопе */
+  .pw-tile-identity .pw-rating.pw-rating-nolab {
+    padding: 0.1rem 0.6rem;
+  }
 }
 
 .match {
