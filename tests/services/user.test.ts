@@ -20,6 +20,7 @@ interface UserRow {
   age: number;
   sex: number;
   pic: string | null;
+  lab_img: string | null;
   city_id: number;
   site_id: number | null;
   site_login: string | null;
