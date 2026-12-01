@@ -18,6 +18,9 @@ StandardError=syslog
 SyslogIdentifier=badmr
 
 Environment=PATH=/usr/bin:/usr/local/bin:/home/r/.nvm/versions/node/v25.2.0/bin
+# доменная кука сессии: общая для badmr.ru и зеркала m.badmr.ru (secure,
+# т.к. оба домена только https; на localhost переменная не задаётся)
+Environment=SESSION_COOKIE_DOMAIN=.badmr.ru
 
 User=r
 Group=r

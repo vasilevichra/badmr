@@ -56,7 +56,16 @@ app.use(session({
   secret: 'keyboard cat',
   resave: false, // don't save session if unmodified
   saveUninitialized: false, // don't create session until something stored
-  store: store
+  store: store,
+  // На проде кука общая для badmr.ru и зеркала m.badmr.ru: залогинился
+  // на одном домене — залогинен на другом. Переменную задаёт только
+  // прод-systemd: на localhost браузер отбросил бы доменную куку и
+  // авторизация сломалась бы.
+  ...(process.env.SESSION_COOKIE_DOMAIN
+    // proxy: за nginx приложение видит HTTP — доверяем X-Forwarded-Proto,
+    // иначе secure-кука подавляется
+    ? { cookie: { domain: process.env.SESSION_COOKIE_DOMAIN, secure: true }, proxy: true }
+    : {}),
 }));
 app.use(csrf({ cookie: true }));
 app.use(passport.initialize());
