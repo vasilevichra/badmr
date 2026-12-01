@@ -4444,20 +4444,8 @@ body.phone .tournament-bracket-pocket-mobile::before {
   border-top: 2px dashed var(--bs-border-color);
 }
 
-/* доигровки серверной реконструкции на телефоне — та же пунктирная
-   стрелка слева, что у мобильных карточек клиентского рендера */
-body.phone .tournament-bracket-pocket[data-lines] .tournament-bracket-match-cons {
-  margin-left: 14px;
-}
-
-body.phone .tournament-bracket-pocket[data-lines] .tournament-bracket-match-cons::before {
-  content: '';
-  position: absolute;
-  left: -14px;
-  top: 50%;
-  width: 10px;
-  border-top: 2px dashed var(--bs-border-color);
-}
+/* доигровки серверной реконструкции на телефоне — без стрелки-хвостика
+   слева: пунктирная рамка карточки сама отличает их от основных матчей */
 
 
 /* Сводная таблица котла (И/В/П/О) под матрицей — рендерит group.js
