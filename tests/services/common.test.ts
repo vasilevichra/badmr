@@ -181,8 +181,8 @@ describe("Common", () => {
   });
 
   describe("device", () => {
-    const req = (useragent?: { isMobile?: boolean }) =>
-      ({ useragent }) as unknown as Request;
+    const req = (useragent?: { isMobile?: boolean }, host?: string) =>
+      ({ useragent, get: () => host }) as unknown as Request;
 
     it("должен вернуть phone для мобильного устройства", () => {
       assert.strictEqual(commonService.device(req({ isMobile: true })), "phone");
@@ -195,6 +195,16 @@ describe("Common", () => {
     it("должен вернуть desktop когда user agent отсутствует", () => {
       assert.strictEqual(commonService.device(req()), "desktop");
       assert.strictEqual(commonService.device(req({})), "desktop");
+    });
+
+    it("должен вернуть phone на зеркале m.badmr.ru независимо от User-Agent", () => {
+      assert.strictEqual(commonService.device(req({ isMobile: false }, "m.badmr.ru")), "phone");
+      assert.strictEqual(commonService.device(req(undefined, "m.badmr.ru:443")), "phone");
+    });
+
+    it("не должен включать phone на основном домене без мобильного User-Agent", () => {
+      assert.strictEqual(commonService.device(req({ isMobile: false }, "badmr.ru")), "desktop");
+      assert.strictEqual(commonService.device(req({ isMobile: false }, "localhost:3000")), "desktop");
     });
   });
 
