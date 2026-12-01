@@ -32,7 +32,7 @@
                                 <div class="pw-sub text-truncate"><%= city.name %> · <%= region.name %> · <%= state.name %></div>
                                 <% if (user.club) { %><div class="pw-sub text-truncate"><%= user.club %></div><% } %>
                             </div>
-                            <form class="player-window-change-rating-form pw-rating ms-auto">
+                            <form class="player-window-change-rating-form pw-rating ms-auto<% if (!(user.rating_1 || user.rating_2)) { %> pw-rating-nolab<% } %>">
                                 <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                                 <div class="input-group pw-rating-group">
                                     <span class="pw-rating-cap">рейтинг</span>
