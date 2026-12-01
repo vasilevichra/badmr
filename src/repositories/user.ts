@@ -62,7 +62,7 @@ class User {
   }
 
   getById(id: number) {
-    return this.db.get<{ lastname: string; firstname: string; sex: number; pic: string | null }>(
+    return this.db.get<{ lastname: string; firstname: string; sex: number; pic: string | null; lab_img: string | null }>(
         `SELECT u.id,
                 u.lastname,
                 u.firstname,
@@ -72,6 +72,7 @@ class User {
                 u.sex,
                 coalesce((SELECT pic FROM user_pic WHERE user_id = u.id ORDER BY id DESC LIMIT 1),
                          ul.img)                                                     AS pic,
+                ul.img                                                               AS lab_img,
                 c.name                                                                    AS city,
                 u.city_id,
                 u.shortname,
