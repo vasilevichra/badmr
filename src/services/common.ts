@@ -90,11 +90,17 @@ class Common {
   }
 
   /**
-   * Определяет тип устройства клиента по заголовку User-Agent.
+   * Определяет тип устройства клиента: на отладочном зеркале m.badmr.ru —
+   * всегда "phone" независимо от User-Agent (можно смотреть мобильную
+   * вёрстку с десктопа), иначе — по заголовку User-Agent.
    * @param req Express-запрос с применённым middleware `express-useragent`.
-   * @returns "phone" для мобильных User-Agent, иначе "desktop".
+   * @returns "phone" для мобильных User-Agent и зеркала m.*, иначе "desktop".
    */
   device = (req: Request) => {
+    const host = req.get('host') ?? '';
+    if (host.startsWith('m.')) {
+      return "phone";
+    }
     const useragent = (req as Request & { useragent?: { isMobile?: boolean } })
       .useragent;
     if (useragent?.isMobile) {
