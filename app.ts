@@ -62,7 +62,9 @@ app.use(session({
   // прод-systemd: на localhost браузер отбросил бы доменную куку и
   // авторизация сломалась бы.
   ...(process.env.SESSION_COOKIE_DOMAIN
-    ? { cookie: { domain: process.env.SESSION_COOKIE_DOMAIN, secure: true } }
+    // proxy: за nginx приложение видит HTTP — доверяем X-Forwarded-Proto,
+    // иначе secure-кука подавляется
+    ? { cookie: { domain: process.env.SESSION_COOKIE_DOMAIN, secure: true }, proxy: true }
     : {}),
 }));
 app.use(csrf({ cookie: true }));
