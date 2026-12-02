@@ -286,7 +286,10 @@
                             <% if (achievements.length) { %>
                             <div class="d-flex flex-wrap gap-2">
                                 <% achievements.forEach((a) => { %>
-                                    <span class="achievement-badge badge text-bg-primary" title="<%= a.description %>"><i class="bi <%= a.icon %>"></i> <%= a.title %></span>
+                                    <%// описание — в поповере по клику/фокусу, нативный title на телефоне не видно %>
+                                    <span class="achievement-badge badge text-bg-primary" role="button" tabindex="0"
+                                          data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top"
+                                          data-bs-title="<%= a.title %>" data-bs-content="<%= a.description %>"><i class="bi <%= a.icon %>"></i> <%= a.title %></span>
                                 <% }) %>
                             </div>
                             <% } else { %>
