@@ -802,6 +802,14 @@ body.phone .tournament-popup-grid {
   border-color: #007df9;
 }
 
+/* Блок регистрации вложен в контейнер страницы и сам содержит .container —
+   без обнуления двойной горизонтальный паддинг (2×12px) сдвигает поля
+   правее остальных элементов страницы */
+.registration > .container {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 #tournament-new-registration-hint label.control-label {
   padding-left: 0.75rem;
 }
