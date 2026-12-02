@@ -297,15 +297,13 @@ $(document).ready(() => {
       openPlayerWindow(Number($(this).data('user-id')));
     });
 
-    // описание достижения — поповер на бейдже; делегированный экземпляр
-    // на постоянной оболочке #player-window: содержимое карточки подгружается
-    // ajax'ом, бейджи на момент инициализации ещё не существуют.
-    // trigger focus: клик/тап даёт бейджу фокус, клик мимо и Esc — закрывают.
-    // getOrCreateInstance: инициализация вызывается повторно (рефреш блоков),
-    // второй new на том же элементе Bootstrap запрещает
-    bootstrap.Popover.getOrCreateInstance($('#player-window')[0], {
-      selector: '.achievement-badge',
-      trigger: 'focus',
+    // описание достижения — поповер на бейдже. Содержимое карточки
+    // подгружается ajax'ом, поэтому инициализируем лениво: клик/фокус на
+    // бейдже (делегирование на постоянной оболочке #player-window) создаёт
+    // инстанс и показывает поповер; blur закрывает (trigger focus).
+    // Кликом дублируем фокус: не все мобильные браузеры дают фокус с тапа
+    $('#player-window').on('click focusin', '.achievement-badge', function () {
+      bootstrap.Popover.getOrCreateInstance(this, { trigger: 'focus' }).show();
     });
 
     // ФИО в шапке карточки под логином редактируется по клику: Enter или
