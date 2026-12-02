@@ -300,8 +300,10 @@ $(document).ready(() => {
     // описание достижения — поповер на бейдже; делегированный экземпляр
     // на постоянной оболочке #player-window: содержимое карточки подгружается
     // ajax'ом, бейджи на момент инициализации ещё не существуют.
-    // trigger focus: клик/тап даёт бейджу фокус, клик мимо и Esc — закрывают
-    new bootstrap.Popover($('#player-window')[0], {
+    // trigger focus: клик/тап даёт бейджу фокус, клик мимо и Esc — закрывают.
+    // getOrCreateInstance: инициализация вызывается повторно (рефреш блоков),
+    // второй new на том же элементе Bootstrap запрещает
+    bootstrap.Popover.getOrCreateInstance($('#player-window')[0], {
       selector: '.achievement-badge',
       trigger: 'focus',
     });
