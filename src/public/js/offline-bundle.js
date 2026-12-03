@@ -80,6 +80,11 @@ var activate = () => {
     }
   });
 };
+var prime = () => {
+  if (document.body.dataset.user !== "1") return;
+  void ensureOffline().catch(() => {
+  });
+};
 var deactivate = () => {
   active = false;
   setMode("online");
@@ -93,6 +98,7 @@ var installOfflineFetch = () => {
     const { path, query } = splitUrl(url);
     if (!isApi(path)) return origAjax(...args);
     if (isActive()) {
+      if (!active) activate();
       const method = (settings.type ?? settings.method ?? "GET").toUpperCase();
       return offlineJq(method, path, query, toJsonBody(settings.data));
     }
@@ -107,6 +113,7 @@ var installOfflineFetch = () => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const { path, query } = splitUrl(url);
     if (isApi(path) && isActive()) {
+      if (!active) activate();
       const method = (init?.method ?? "GET").toUpperCase();
       const { status, json } = await offlineApi(method, path, query, toJsonBody(init?.body));
       return new Response(JSON.stringify(json), { status, headers: { "Content-Type": "application/json" } });
@@ -117,6 +124,7 @@ var installOfflineFetch = () => {
     if (active) deactivate();
   });
   if (navigator.onLine === false) activate();
+  prime();
 };
 
 // src/public/offline/sync.ts

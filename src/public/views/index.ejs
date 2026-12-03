@@ -28,7 +28,7 @@
     <% } %>
 </head>
 
-<body class="<%= device %>" data-tournament="<%= typeof tournament_id !== 'undefined' ? tournament_id : '' %>" data-tournament-status="<%= typeof tournament !== 'undefined' && tournament ? tournament.tournament_status_id : '' %>" data-tournament-type="<%= typeof tournament_type !== 'undefined' ? tournament_type : '' %>" data-game-point="<%= typeof game_point !== 'undefined' ? game_point : '' %>" data-max-point="<%= typeof max_point !== 'undefined' ? max_point : '' %>">
+<body class="<%= device %>" data-user="<%= user ? 1 : 0 %>" data-tournament="<%= typeof tournament_id !== 'undefined' ? tournament_id : '' %>" data-tournament-status="<%= typeof tournament !== 'undefined' && tournament ? tournament.tournament_status_id : '' %>" data-tournament-type="<%= typeof tournament_type !== 'undefined' ? tournament_type : '' %>" data-game-point="<%= typeof game_point !== 'undefined' ? game_point : '' %>" data-max-point="<%= typeof max_point !== 'undefined' ? max_point : '' %>">
 <%# просматриваемый турнир приходит из роута (/t/:id), иначе — текущий %>
 <% const current_tournament = typeof tournament !== 'undefined' ? tournament : tournaments.filter(t => t.current === 1)[0]; %>
 

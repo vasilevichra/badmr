@@ -135,6 +135,17 @@ const activate = (): void => {
   });
 };
 
+// Прогрев при старте онлайн: снапшот в OPFS должен лежать ДО ухода в
+// офлайн — офлайн его скачать неоткуда (пустой OPFS + авиарежим =
+// нерабочий офлайн-режим). Тихо: лок второй вкладки — норма для
+// онлайн-вкладки-читателя, баннер locked показываем только при
+// реальной попытке уйти в офлайн (activate).
+const prime = (): void => {
+  // аноним снапшот не получит (роут под авторизацией) — не дёргаем
+  if (document.body.dataset.user !== "1") return;
+  void ensureOffline().catch(() => {});
+};
+
 const deactivate = (): void => {
   active = false;
   setMode("online");
@@ -153,6 +164,10 @@ export const installOfflineFetch = (): void => {
     if (!isApi(path)) return origAjax(...args);
 
     if (isActive()) {
+      // клик уже в авиарежиме: перехват не успел включиться через сбой
+      // сети (isActive срабатывает по navigator.onLine раньше activate) —
+      // включаем режим и плашку здесь, идемпотентно
+      if (!active) activate();
       const method = (settings.type ?? settings.method ?? "GET").toUpperCase();
       return offlineJq(method, path, query, toJsonBody(settings.data));
     }
@@ -171,6 +186,7 @@ export const installOfflineFetch = (): void => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const { path, query } = splitUrl(url);
     if (isApi(path) && isActive()) {
+      if (!active) activate();
       const method = (init?.method ?? "GET").toUpperCase();
       const { status, json } = await offlineApi(method, path, query, toJsonBody(init?.body));
       return new Response(JSON.stringify(json), { status, headers: { "Content-Type": "application/json" } });
@@ -184,4 +200,6 @@ export const installOfflineFetch = (): void => {
 
   // старт уже офлайн (открыли кешированную страницу в авиарежиме)
   if (navigator.onLine === false) activate();
+  // онлайн-старт: готовим локальную БД заранее (см. prime)
+  prime();
 };
