@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, beforeEach, after, it } from "node:test";
 import Express, { type Express as App } from "express";
+import cookieParser from "cookie-parser";
+import csrf from "csurf";
 import SyncRouter from "../../src/routes/sync.ts";
 import GameRouter from "../../src/routes/game.ts";
 import MatchRouter from "../../src/routes/match.ts";
@@ -108,5 +110,86 @@ describe("Sync routes", () => {
     });
     assert.ok(res.status >= 400, "создание пустого матча должно падать");
     assert.strictEqual(dataVersion(), before, "инкремент должен срабатывать только на успехе");
+  });
+
+  it("POST /ops: журнал применяется — 200 {applied, version}", async () => {
+    const matchId = await seedMatch();
+    const stale = dataVersion();
+    const inc = (ts: number) => ({ts, method: "POST", url: "/api/games/current/increase", query: `match_id=${matchId}&team_number=1`, body: ""});
+
+    const res = await fetch(`${base}/api/sync/ops`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({baseVersion: stale, ops: [inc(1), inc(2)]}),
+    });
+
+    assert.strictEqual(res.status, 200);
+    const body = await res.json() as { applied: number; version: number };
+    assert.strictEqual(body.applied, 2);
+    assert.strictEqual(body.version, stale + 2);
+    assert.strictEqual(dataVersion(), stale + 2, "middleware-инкремент не должен задваивать счёт");
+  });
+
+  it("POST /ops: устаревший baseVersion — 409 без применения", async () => {
+    const matchId = await seedMatch();
+    const stale = dataVersion();
+    const op = {ts: 1, method: "POST", url: "/api/games/current/increase", query: `match_id=${matchId}&team_number=1`, body: ""};
+
+    const res = await fetch(`${base}/api/sync/ops`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({baseVersion: stale - 1, ops: [op]}),
+    });
+
+    assert.strictEqual(res.status, 409);
+    const body = await res.json() as { version: number };
+    assert.strictEqual(body.version, stale);
+    assert.strictEqual(dataVersion(), stale, "при 409 версия не меняется");
+  });
+
+  it("POST /ops: упавшая операция — 422 {applied, failedOp}", async () => {
+    await seedMatch();
+    const stale = dataVersion();
+    const bad = {ts: 1, method: "POST", url: "/api/games/create", query: "", body: JSON.stringify({match_id: "abc"})};
+
+    const res = await fetch(`${base}/api/sync/ops`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({baseVersion: stale, ops: [bad]}),
+    });
+
+    assert.strictEqual(res.status, 422);
+    const body = await res.json() as { applied: number; failedOp: typeof bad };
+    assert.strictEqual(body.applied, 0);
+    assert.deepStrictEqual(body.failedOp, bad);
+  });
+});
+
+// CSRF — глобальный в app.ts: офлайн-синк обязан отправлять токен
+describe("Sync ops CSRF", () => {
+  const csrfApp: App = Express();
+  csrfApp.use(Express.json());
+  csrfApp.use(cookieParser());
+  csrfApp.use(csrf({cookie: true}));
+  csrfApp.use((req: Express.Request, _res: Express.Response, next: Express.NextFunction) => {
+    (req as unknown as { isAuthenticated: () => boolean }).isAuthenticated = () => true;
+    (req as unknown as { user: { id: number } }).user = { id: 1 };
+    next();
+  });
+  csrfApp.use("/api/sync", SyncRouter);
+  const csrfServer = csrfApp.listen(0);
+  const csrfBase = `http://127.0.0.1:${(csrfServer.address() as AddressInfo).port}`;
+
+  after(async () => {
+    await new Promise<void>((resolve) => csrfServer.close(() => resolve()));
+  });
+
+  it("POST /ops без CSRF-токена — 403", async () => {
+    const res = await fetch(`${csrfBase}/api/sync/ops`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({baseVersion: 0, ops: []}),
+    });
+    assert.strictEqual(res.status, 403);
   });
 });

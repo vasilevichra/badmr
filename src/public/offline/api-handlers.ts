@@ -37,7 +37,8 @@ const str = (v: string | undefined): string => String(v);
 // состав реестра — по фактическому использованию в src/public/js:
 // game.js (счёт, подача, свап, создание игры, удаление матча),
 // group.js (подбор, сетка 110, стойки), court.js (корты), табло (state)
-const REGISTRY: Entry[] = [
+// экспорт — тесту паритета с серверным реестром реплея (services/sync.ts)
+export const REGISTRY: Entry[] = [
   // --- табло матча (game.js) ---
   {method: "GET", pattern: /^\/api\/games\/current$/, handle: ({query}) => gameService.getCurrentByMatchId(num(query.match_id))},
   {method: "POST", pattern: /^\/api\/games\/current\/increase$/, handle: ({query}) => gameService.increaseCurrentByMatchId(num(query.match_id), str(query.team_number))},
