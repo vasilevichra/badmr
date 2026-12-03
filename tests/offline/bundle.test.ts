@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { describe, it } from "node:test";
 
 const pub = path.join(process.cwd(), "src", "public", "js");
@@ -17,4 +18,20 @@ describe("Сборка офлайн-бандлов", () => {
       assert.ok(code.includes(MARKER), `баннер-полифил не попал в ${bundle} — пересобери npm run build:client`);
     });
   }
+
+  // sw.js и offline-bundle.js исполняются как классические скрипты
+  // (SW — всегда, бандл — как fallback до type="module"): SyntaxError
+  // в них убивает фичу молча — ловим парсом (кейс: TS-каст в sw.js)
+  it("sw.js синтаксически валиден как классический скрипт", () => {
+    const code = fs.readFileSync(path.join(pub, "..", "sw.js"), "utf8");
+    new vm.Script(code, { filename: "sw.js" });
+  });
+
+  it("index.ejs подключает offline-bundle как module (изоляция скоупа от lib.js)", () => {
+    const tpl = fs.readFileSync(
+        path.join(process.cwd(), "src", "public", "views", "index.ejs"), "utf8");
+    assert.ok(/<script type="module" src="\/js\/offline-bundle\.js/.test(tpl),
+        "бандл должен подключаться с type=module — иначе top-level const бандла " +
+        "конфликтует с глобальными const страницы (кейс: csrfToken в lib.js)");
+  });
 });
