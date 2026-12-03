@@ -42,6 +42,14 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// <define:process.env>
+var define_process_env_default;
+var init_define_process_env = __esm({
+  "<define:process.env>"() {
+    define_process_env_default = {};
+  }
+});
+
 // node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs
 async function sqlite3InitModule$1(moduleArg = {}) {
   var moduleRtn;
@@ -12747,6 +12755,7 @@ async function sqlite3InitModule$1(moduleArg = {}) {
 var sqlite3_bundler_friendly_default, sqlite3_worker1_promiser_default, sqlite3InitModule;
 var init_dist = __esm({
   "node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs"() {
+    init_define_process_env();
     sqlite3InitModule$1 = (function() {
       const originalInit = sqlite3InitModule$1;
       if (!originalInit) throw new Error("Expecting sqlite3InitModule to be defined by the Emscripten build.");
@@ -12936,6 +12945,7 @@ var sqlite3, live, DB, sqlite_driver_default;
 var init_sqlite_driver = __esm({
   "src/public/offline/sqlite-driver.ts"() {
     "use strict";
+    init_define_process_env();
     init_dist();
     sqlite3 = null;
     live = null;
@@ -13012,6 +13022,7 @@ var OpLog, op_log_default;
 var init_op_log = __esm({
   "src/public/offline/op-log.ts"() {
     "use strict";
+    init_define_process_env();
     OpLog = class {
       db;
       constructor(db2) {
@@ -13051,6 +13062,7 @@ var init_op_log = __esm({
 // src/public/offline/shims/test-db.ts
 var init_test_db = __esm({
   "src/public/offline/shims/test-db.ts"() {
+    init_define_process_env();
   }
 });
 
@@ -13058,6 +13070,7 @@ var init_test_db = __esm({
 var path_default;
 var init_path = __esm({
   "src/public/offline/shims/path.ts"() {
+    init_define_process_env();
     path_default = {
       join: (...parts) => parts.join("/").replace(/\/+/g, "/"),
       resolve: (...parts) => "/" + parts.join("/").replace(/^\/+|\/+/g, ""),
@@ -13072,6 +13085,7 @@ var Common, common_default;
 var init_common = __esm({
   "src/repositories/common.ts"() {
     "use strict";
+    init_define_process_env();
     init_sqlite_driver();
     init_test_db();
     init_path();
@@ -13082,7 +13096,7 @@ var init_common = __esm({
           return _Common._instance;
         }
         _Common._instance = this;
-        this.db = new sqlite_driver_default(false ? testDbPath() : path_default.join(process.env.BADMR_DATA ?? ".", ".data/badmr.sqlite3"));
+        this.db = new sqlite_driver_default(false ? testDbPath() : path_default.join(define_process_env_default.BADMR_DATA ?? ".", ".data/badmr.sqlite3"));
       }
       ready(calculated_objects = [], tournamentId) {
         const uniqUsedUserIds = [...new Set(
@@ -13148,6 +13162,7 @@ var Game, game_default;
 var init_game = __esm({
   "src/repositories/game.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     Game = class _Game {
       db;
@@ -13476,6 +13491,7 @@ var TeamOrder, team_order_default;
 var init_team_order = __esm({
   "src/repositories/team-order.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     TeamOrder = class _TeamOrder {
       db;
@@ -13648,6 +13664,7 @@ var BOARD_GROUPS, Game110, game110_default;
 var init_game110 = __esm({
   "src/repositories/game110.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     init_team_order();
     BOARD_GROUPS = ["\u041C\u041E", "\u0416\u041E", "\u041C\u041F", "\u0416\u041F", "\u0421\u041F"];
@@ -14019,6 +14036,7 @@ var Settings, settings_default;
 var init_settings = __esm({
   "src/repositories/settings.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     Settings = class _Settings {
       db;
@@ -14163,6 +14181,7 @@ var Settings2, settings_default2;
 var init_settings2 = __esm({
   "src/services/settings.ts"() {
     "use strict";
+    init_define_process_env();
     init_settings();
     Settings2 = class _Settings {
       settings;
@@ -14353,6 +14372,7 @@ var Team, team_default;
 var init_team = __esm({
   "src/repositories/team.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     Team = class _Team {
       db;
@@ -14430,6 +14450,7 @@ var Group, group_default;
 var init_group = __esm({
   "src/repositories/group.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     Group = class _Group {
       db;
@@ -14546,6 +14567,7 @@ var Basket, basket_default;
 var init_basket = __esm({
   "src/services/basket.ts"() {
     "use strict";
+    init_define_process_env();
     init_settings2();
     init_team();
     init_group();
@@ -14676,6 +14698,7 @@ var basketService, Match, match110_default;
 var init_match110 = __esm({
   "src/repositories/match110.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     init_basket();
     Match = class _Match {
@@ -14869,6 +14892,7 @@ var settingsService, tournamentNameExpr, Match2, match_default;
 var init_match = __esm({
   "src/repositories/match.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     init_settings2();
     settingsService = new settings_default2();
@@ -15264,6 +15288,7 @@ var Court, court_default;
 var init_court = __esm({
   "src/repositories/court.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     Court = class _Court {
       db;
@@ -15395,6 +15420,7 @@ var init_court = __esm({
 var notAvailable, crypto_default;
 var init_crypto = __esm({
   "src/public/offline/shims/crypto.ts"() {
+    init_define_process_env();
     notAvailable = (name) => {
       throw new Error(`crypto.${name} \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043E\u0444\u043B\u0430\u0439\u043D`);
     };
@@ -15414,6 +15440,7 @@ var API_URL, API_VERSION, CHAT_PEER_BASE, Vk, vk_default;
 var init_vk = __esm({
   "src/services/vk.ts"() {
     "use strict";
+    init_define_process_env();
     init_crypto();
     API_URL = "https://api.vk.com/method/";
     API_VERSION = "5.199";
@@ -15426,7 +15453,7 @@ var init_vk = __esm({
         _Vk._instance = this;
       }
       call = async (method, params = {}) => {
-        const token = process.env.VK_TOKEN;
+        const token = define_process_env_default.VK_TOKEN;
         if (!token) {
           throw new Error("VK_TOKEN \u043D\u0435 \u0437\u0430\u0434\u0430\u043D \u2014 \u0441\u043E\u0437\u0434\u0430\u043D\u0438\u0435 \u0447\u0430\u0442\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E");
         }
@@ -15490,6 +15517,7 @@ var init_vk = __esm({
 var require_events = __commonJS({
   "node_modules/events/events.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var R = typeof Reflect === "object" ? Reflect : null;
     var ReflectApply = R && typeof R.apply === "function" ? R.apply : function ReflectApply2(target, receiver2, args) {
       return Function.prototype.apply.call(target, receiver2, args);
@@ -15859,6 +15887,7 @@ var require_events = __commonJS({
 var require_luxon = __commonJS({
   "node_modules/luxon/build/node/luxon.js"(exports2) {
     "use strict";
+    init_define_process_env();
     Object.defineProperty(exports2, "__esModule", { value: true });
     var LuxonError = class extends Error {
     };
@@ -22620,6 +22649,7 @@ var require_luxon = __commonJS({
 var require_date = __commonJS({
   "node_modules/cron-parser/lib/date.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var luxon = require_luxon();
     CronDate.prototype.addYear = function() {
       this._date = this._date.plus({ years: 1 });
@@ -22809,6 +22839,7 @@ var require_date = __commonJS({
 var require_field_compactor = __commonJS({
   "node_modules/cron-parser/lib/field_compactor.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     function buildRange(item) {
       return {
         start: item,
@@ -22870,6 +22901,7 @@ var require_field_compactor = __commonJS({
 var require_field_stringify = __commonJS({
   "node_modules/cron-parser/lib/field_stringify.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var compactField = require_field_compactor();
     function stringifyField(arr, min, max) {
       var ranges = compactField(arr);
@@ -22924,6 +22956,7 @@ var require_field_stringify = __commonJS({
 var require_expression = __commonJS({
   "node_modules/cron-parser/lib/expression.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var CronDate = require_date();
     var stringifyField = require_field_stringify();
     var LOOP_LIMIT = 1e4;
@@ -23562,6 +23595,7 @@ var require_expression = __commonJS({
 // (disabled):fs
 var require_fs = __commonJS({
   "(disabled):fs"() {
+    init_define_process_env();
   }
 });
 
@@ -23569,6 +23603,7 @@ var require_fs = __commonJS({
 var require_parser = __commonJS({
   "node_modules/cron-parser/lib/parser.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var CronExpression = require_expression();
     function CronParser() {
     }
@@ -23640,6 +23675,7 @@ var require_parser = __commonJS({
 // node_modules/sorted-array-functions/index.js
 var require_sorted_array_functions = __commonJS({
   "node_modules/sorted-array-functions/index.js"(exports2) {
+    init_define_process_env();
     exports2.add = add;
     exports2.addFromFront = addFromFront;
     exports2.remove = remove;
@@ -23778,6 +23814,7 @@ var require_sorted_array_functions = __commonJS({
 // node_modules/long-timeout/index.js
 var require_long_timeout = __commonJS({
   "node_modules/long-timeout/index.js"(exports2) {
+    init_define_process_env();
     var TIMEOUT_MAX = 2147483647;
     exports2.setTimeout = function(listener, after) {
       return new Timeout(listener, after);
@@ -23872,6 +23909,7 @@ var require_long_timeout = __commonJS({
 var require_Invocation = __commonJS({
   "node_modules/node-schedule/lib/Invocation.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var lt = require_long_timeout();
     var CronDate = require_date();
     var sorted = require_sorted_array_functions();
@@ -24162,6 +24200,7 @@ var require_Invocation = __commonJS({
 var require_dateUtils = __commonJS({
   "node_modules/node-schedule/lib/utils/dateUtils.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     function isValidDate(date) {
       return date.getTime() === date.getTime();
     }
@@ -24175,6 +24214,7 @@ var require_dateUtils = __commonJS({
 var require_Job = __commonJS({
   "node_modules/node-schedule/lib/Job.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var events = require_events();
     var cronParser = require_parser();
     var CronDate = require_date();
@@ -24406,6 +24446,7 @@ var require_Job = __commonJS({
 var require_schedule = __commonJS({
   "node_modules/node-schedule/lib/schedule.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var { Job, scheduledJobs } = require_Job();
     function scheduleJob() {
       if (arguments.length < 2) {
@@ -24493,6 +24534,7 @@ var require_schedule = __commonJS({
 var require_node_schedule = __commonJS({
   "node_modules/node-schedule/index.js"(exports2, module2) {
     "use strict";
+    init_define_process_env();
     var { cancelJob, rescheduleJob, scheduledJobs, scheduleJob, gracefulShutdown } = require_schedule();
     var { Invocation, RecurrenceRule, Range } = require_Invocation();
     var { Job } = require_Job();
@@ -24515,6 +24557,7 @@ var import_node_schedule, courtRepository, Tournament, tournament_default;
 var init_tournament = __esm({
   "src/repositories/tournament.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     init_court();
     init_settings();
@@ -24816,6 +24859,7 @@ var match110Repository, Standings, standings_default;
 var init_standings = __esm({
   "src/services/standings.ts"() {
     "use strict";
+    init_define_process_env();
     init_match110();
     match110Repository = new match110_default();
     Standings = class {
@@ -24883,6 +24927,7 @@ var User, user_default;
 var init_user = __esm({
   "src/repositories/user.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     init_crypto();
     User = class _User {
@@ -25545,6 +25590,7 @@ var init_user = __esm({
 var JSDOM;
 var init_jsdom = __esm({
   "src/public/offline/shims/jsdom.ts"() {
+    init_define_process_env();
     JSDOM = class {
       window = { document: null };
     };
@@ -25554,6 +25600,7 @@ var init_jsdom = __esm({
 // node_modules/bluebird/js/browser/bluebird.js
 var require_bluebird = __commonJS({
   "node_modules/bluebird/js/browser/bluebird.js"(exports, module) {
+    init_define_process_env();
     !(function(e) {
       if ("object" == typeof exports && "undefined" != typeof module) module.exports = e();
       else if ("function" == typeof define && define.amd) define([], e);
@@ -30556,9 +30603,9 @@ var require_bluebird = __commonJS({
           };
         }
         var isNode = typeof process !== "undefined" && classString(process).toLowerCase() === "[object process]";
-        var hasEnvVariables = typeof process !== "undefined" && typeof process.env !== "undefined";
+        var hasEnvVariables = typeof process !== "undefined" && typeof define_process_env_default !== "undefined";
         function env(key) {
-          return hasEnvVariables ? process.env[key] : void 0;
+          return hasEnvVariables ? define_process_env_default[key] : void 0;
         }
         function getNativePromise() {
           if (typeof Promise === "function") {
@@ -30671,6 +30718,7 @@ var import_bluebird, vkService, settingsService2, siteCookie, siteHeaders, User2
 var init_user2 = __esm({
   "src/services/user.ts"() {
     "use strict";
+    init_define_process_env();
     init_user();
     init_settings2();
     init_vk();
@@ -30680,7 +30728,7 @@ var init_user2 = __esm({
     vkService = new vk_default();
     settingsService2 = new settings_default2();
     siteCookie = () => {
-      return process.env.BADM4U_COOKIE?.trim() || null;
+      return define_process_env_default.BADM4U_COOKIE?.trim() || null;
     };
     siteHeaders = () => {
       const cookie = siteCookie();
@@ -31077,6 +31125,7 @@ var API, ALPHABET, TgBot, tg_bot_default;
 var init_tg_bot = __esm({
   "src/services/tg-bot.ts"() {
     "use strict";
+    init_define_process_env();
     init_crypto();
     init_user();
     init_user2();
@@ -31089,7 +31138,7 @@ var init_tg_bot = __esm({
       static running = false;
       user = new user_default();
       userService = new user_default2();
-      token = process.env.TG_BOT_TOKEN ?? "";
+      token = define_process_env_default.TG_BOT_TOKEN ?? "";
       ttlMs;
       constructor(ttlMinutes = 15) {
         this.ttlMs = ttlMinutes * 6e4;
@@ -31249,6 +31298,7 @@ var vk, userRepository, db, Notify, notify_default;
 var init_notify = __esm({
   "src/services/notify.ts"() {
     "use strict";
+    init_define_process_env();
     init_tg_bot();
     init_vk();
     init_user();
@@ -31416,6 +31466,7 @@ var bracketSize, assertTeams, seedLayout, createdR1Count, upperPlaceRange, upper
 var init_bracket_structure = __esm({
   "src/services/bracket-structure.ts"() {
     "use strict";
+    init_define_process_env();
     bracketSize = (n) => {
       assertTeams(n);
       let size = 1;
@@ -31629,6 +31680,7 @@ var basketService2, match110, game110, tournament, standingsService, notifyServi
 var init_bracket = __esm({
   "src/services/bracket.ts"() {
     "use strict";
+    init_define_process_env();
     init_match110();
     init_game110();
     init_tournament();
@@ -31792,6 +31844,7 @@ var Rating, rating_default;
 var init_rating = __esm({
   "src/repositories/rating.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     Rating = class _Rating {
       db;
@@ -31935,6 +31988,7 @@ var Tournament2, tournament_default2;
 var init_tournament2 = __esm({
   "src/services/tournament.ts"() {
     "use strict";
+    init_define_process_env();
     init_tournament();
     init_settings2();
     Tournament2 = class _Tournament {
@@ -31985,6 +32039,7 @@ var settingsService3, tournamentService, round1, julianday, Rating2, rating_defa
 var init_rating2 = __esm({
   "src/services/rating.ts"() {
     "use strict";
+    init_define_process_env();
     init_rating();
     init_settings2();
     init_tournament2();
@@ -32223,6 +32278,7 @@ var ratingService, matchRepository, match110Repository2, bracketService, setting
 var init_game2 = __esm({
   "src/services/game.ts"() {
     "use strict";
+    init_define_process_env();
     init_game();
     init_game110();
     init_match110();
@@ -32384,6 +32440,7 @@ var ratingService2, bracketService2, standingsService2, notifyService3, Match3, 
 var init_match2 = __esm({
   "src/services/match.ts"() {
     "use strict";
+    init_define_process_env();
     init_match();
     init_match110();
     init_rating2();
@@ -32454,6 +32511,7 @@ var Court2, court_default2;
 var init_court2 = __esm({
   "src/services/court.ts"() {
     "use strict";
+    init_define_process_env();
     init_court();
     Court2 = class _Court {
       court;
@@ -32491,6 +32549,7 @@ var State, state_default;
 var init_state = __esm({
   "src/repositories/state.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     State = class _State {
       db;
@@ -32536,6 +32595,7 @@ var State2, state_default2;
 var init_state2 = __esm({
   "src/services/state.ts"() {
     "use strict";
+    init_define_process_env();
     init_state();
     State2 = class _State {
       state;
@@ -32559,6 +32619,7 @@ var PRIORITY, DEFAULT_MODEL, MIN_SAMPLES, fitThreeGameModel, threeGameProb, pred
 var init_pairing = __esm({
   "src/services/pairing.ts"() {
     "use strict";
+    init_define_process_env();
     PRIORITY = ["matches", "rematch", "played", "balance", "diff", "friends"];
     DEFAULT_MODEL = { a: 0, b1: 0.3, b2: 0.3 };
     MIN_SAMPLES = 20;
@@ -32800,6 +32861,7 @@ var settingsService5, courtService, DELTA_MIN, DELTA_MAX, DELTA_AUTO_SHIFT, Comm
 var init_common2 = __esm({
   "src/services/common.ts"() {
     "use strict";
+    init_define_process_env();
     init_common();
     init_user();
     init_settings2();
@@ -32958,6 +33020,7 @@ var tournamentService2, tournament_request_default;
 var init_tournament_request = __esm({
   "src/tournament-request.ts"() {
     "use strict";
+    init_define_process_env();
     init_tournament2();
     tournamentService2 = new tournament_default2();
     tournament_request_default = (req) => {
@@ -32984,6 +33047,7 @@ var gameService, matchService, courtService2, stateService, commonService, num, 
 var init_api_handlers = __esm({
   "src/public/offline/api-handlers.ts"() {
     "use strict";
+    init_define_process_env();
     init_game2();
     init_match2();
     init_court2();
@@ -33069,7 +33133,11 @@ var init_api_handlers = __esm({
   }
 });
 
+// src/public/offline/db-worker.ts
+init_define_process_env();
+
 // src/public/offline/client-db.ts
+init_define_process_env();
 init_sqlite_driver();
 function createClientDb(deps) {
   let instance = null;

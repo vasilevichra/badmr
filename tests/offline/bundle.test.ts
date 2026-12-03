@@ -19,6 +19,16 @@ describe("Сборка офлайн-бандлов", () => {
     });
   }
 
+  // process.env должен быть вычищен define'ом сборки: голый process.env.X
+  // в бандле — ReferenceError в браузере (кейс: BADMR_DATA в репозиториях)
+  for (const bundle of ["offline-worker.js", "offline-bundle.js"]) {
+    it(`${bundle}: не содержит обращения к process.env.*, кроме NODE_ENV`, () => {
+      const code = fs.readFileSync(path.join(pub, bundle), "utf8");
+      assert.ok(!/process\.env\.(?!NODE_ENV\b)\w+/.test(code),
+          `${bundle}: остался голый process.env — дополни define в build-client.ts`);
+    });
+  }
+
   // sw.js и offline-bundle.js исполняются как классические скрипты
   // (SW — всегда, бандл — как fallback до type="module"): SyntaxError
   // в них убивает фичу молча — ловим парсом (кейс: TS-каст в sw.js)

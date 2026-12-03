@@ -54,8 +54,11 @@ const common = {
   logLevel: "info" as const,
   alias: { "@db": path.join(offline, "sqlite-driver.ts") },
   plugins: [dbAlias, shimAlias],
-  // define: репозитории ветвятся по NODE_ENV — в бандле всегда прод-ветка
-  define: { "process.env.NODE_ENV": '"browser"' },
+  // define: репозитории ветвятся по NODE_ENV — в бандле всегда прод-ветка.
+  // process.env целиком → {}: репозитории вычисляют process.env.BADMR_DATA
+  // в аргументах new DB(path) даже при подключённой живой БД — без stub
+  // ReferenceError «process is not defined» в браузере (iOS 03.12)
+  define: { "process.env": "{}", "process.env.NODE_ENV": '"browser"' },
   // в браузерном воркере setImmediate нет, а сервисы его используют
   // (пересчёт рейтинга) — без полифила запись игры офлайн падает
   banner: {
