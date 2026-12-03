@@ -41,6 +41,17 @@ const getWorker = (): Worker => {
       if (ok) p.resolve(result);
       else p.reject(new Error(error));
     };
+    // воркер не загрузился/упал при старте: без этого rpc-промисы висят
+    // вечно, а ошибка исчезает бесследно (диагностика iOS 03.12)
+    worker.onerror = (event: ErrorEvent) => {
+      const message = `worker: ${event.message || "ошибка загрузки"}`;
+      console.error("[offline]", message, event.filename, event.lineno);
+      for (const p of pending.values()) p.reject(new Error(message));
+      pending.clear();
+    };
+    worker.onmessageerror = () => {
+      console.error("[offline] worker: сообщение не десериализовалось");
+    };
   }
   return worker;
 };
@@ -143,7 +154,14 @@ const activate = (): void => {
 const prime = (): void => {
   // аноним снапшот не получит (роут под авторизацией) — не дёргаем
   if (document.body.dataset.user !== "1") return;
-  void ensureOffline().catch(() => {});
+  void ensureOffline().catch((e: Error) => {
+    // на iOS сбои тут (воркер, wasm, OPFS, лок) пропадали без следа —
+    // показываем на плашке напрямую, режим не переключаем
+    console.error("[offline] prime:", e.message);
+    const text = document.getElementById("offline-plate-text");
+    if (text) text.textContent = `Офлайн-режим недоступен: ${e.message}`;
+    document.getElementById("offline-plate")?.classList.remove("d-none");
+  });
 };
 
 const deactivate = (): void => {

@@ -22,6 +22,15 @@ var getWorker = () => {
       if (ok) p.resolve(result);
       else p.reject(new Error(error));
     };
+    worker.onerror = (event) => {
+      const message = `worker: ${event.message || "\u043E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438"}`;
+      console.error("[offline]", message, event.filename, event.lineno);
+      for (const p of pending.values()) p.reject(new Error(message));
+      pending.clear();
+    };
+    worker.onmessageerror = () => {
+      console.error("[offline] worker: \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0435 \u0434\u0435\u0441\u0435\u0440\u0438\u0430\u043B\u0438\u0437\u043E\u0432\u0430\u043B\u043E\u0441\u044C");
+    };
   }
   return worker;
 };
@@ -82,7 +91,11 @@ var activate = () => {
 };
 var prime = () => {
   if (document.body.dataset.user !== "1") return;
-  void ensureOffline().catch(() => {
+  void ensureOffline().catch((e) => {
+    console.error("[offline] prime:", e.message);
+    const text = document.getElementById("offline-plate-text");
+    if (text) text.textContent = `\u041E\u0444\u043B\u0430\u0439\u043D-\u0440\u0435\u0436\u0438\u043C \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D: ${e.message}`;
+    document.getElementById("offline-plate")?.classList.remove("d-none");
   });
 };
 var deactivate = () => {
