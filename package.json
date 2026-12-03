@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
     "bluebird": "^3.7.2",
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.1",
@@ -78,7 +79,9 @@
   "build": {
     "appId": "ru.badmr.app",
     "productName": "Badmr",
-    "directories": { "output": "dist-app" },
+    "directories": {
+      "output": "dist-app"
+    },
     "asar": false,
     "npmRebuild": false,
     "files": [
@@ -89,7 +92,10 @@
       "migrations/**/*"
     ],
     "extraResources": [
-      { "from": "dist-app/seed", "to": "seed" }
+      {
+        "from": "dist-app/seed",
+        "to": "seed"
+      }
     ],
     "mac": {
       "target": "dir",
@@ -117,7 +123,8 @@
     "prod": "npm install && npm run migrate && export NODE_ENV=prod && node src/bin/start.ts | tee -a .log/prod.log",
     "app": "mkdir -p dist-app/seed && (cp .data/badmr.sqlite3 dist-app/seed/ 2>/dev/null || true) && electron-builder --mac",
     "release": "npm run test && rsync --info=progress2 --ignore-times --delete --delete-after --recursive --exclude-from='/Users/r/Projects.localized/badmr/.gitignore' /Users/r/Projects.localized/badmr box:~/ && rsync --info=progress2 --ignore-times --delete --delete-after --recursive /Users/r/Projects.localized/badmr/migrations/ box:~/badmr/migrations/ && rsync --info=progress2 --ignore-times --delete --delete-after --recursive /Users/r/Projects.localized/badmr/src/repositories/ box:~/badmr/src/repositories/ && rsync --info=progress2 --ignore-times --chmod=Fu=rw,go= /Users/r/Projects.localized/badmr/.env box:~/badmr/ && ssh box 'sudo /home/r/badmr/etc/scripts/release.sh'",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:client": "node --experimental-strip-types src/bin/build-client.ts"
   },
   "author": {
     "name": "Vasilevich Roman",
