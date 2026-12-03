@@ -52,6 +52,8 @@ const rpc = <T>(msg: Record<string, unknown>): Promise<T> =>
     getWorker().postMessage({ id, ...msg });
   });
 
+export { rpc };
+
 /** Готовность локальной БД воркера — нужна и синку (задача 10). */
 export const ensureOffline = (): Promise<unknown> => (dbReady ??= rpc({ op: "ensureDb" }));
 
@@ -124,6 +126,10 @@ const deactivate = (): void => {
   active = false;
   setMode("online");
 };
+
+/** Явный возврат в онлайн после успешного синка (кнопка/авто-синк):
+ *  сетевой сбой, включивший перехват, мог случиться без события online. */
+export const goOnline = deactivate;
 
 export const installOfflineFetch = (): void => {
   const origAjax = $.ajax.bind($);

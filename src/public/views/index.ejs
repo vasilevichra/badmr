@@ -35,6 +35,12 @@
 <%# Шапка варианта B: единая карточка — полоса (соцсети, селектор, вход)
     и под ней герой-баннер турнира (#tournament-info). Схлопывается
     одним шевроном (closable на #header) %>
+<%# Офлайн-индикатор: состояния управляет offline-бандл (sync.ts) %>
+<div id="offline-plate" class="offline-plate d-none" role="status">
+    <span id="offline-plate-text"></span>
+    <button id="offline-plate-sync" class="btn btn-sm btn-outline-light ms-2 d-none" type="button">Синхронизировать</button>
+</div>
+
 <div class="container pt-3">
     <% if (user) { %><div class="row toggler-row"><i class="toggler bi bi-chevron-down" onclick="toggler.toggle(this)" role="button" tabindex="0" aria-label="Свернуть или развернуть блок"></i></div><% } %>
     <div id="header" class="no-selection header-card<% if (user) { %> closable<% } %>">

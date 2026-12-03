@@ -28,6 +28,7 @@ var rpc = (msg) => new Promise((resolve, reject) => {
   getWorker().postMessage({ id, ...msg });
 });
 var ensureOffline = () => dbReady ??= rpc({ op: "ensureDb" });
+var pendingCount = () => rpc({ op: "pending" }).then((r) => r.pending).catch(() => 0);
 var active = false;
 var isActive = () => active || navigator.onLine === false;
 var splitUrl = (u) => {
@@ -72,6 +73,7 @@ var deactivate = () => {
   active = false;
   setMode("online");
 };
+var goOnline = deactivate;
 var installOfflineFetch = () => {
   const origAjax = $.ajax.bind($);
   $.ajax = (...args) => {
@@ -106,5 +108,57 @@ var installOfflineFetch = () => {
   if (navigator.onLine === false) activate();
 };
 
+// src/public/offline/sync.ts
+var csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") ?? "";
+var plate = () => document.getElementById("offline-plate");
+var plateText = () => document.getElementById("offline-plate-text");
+var plateButton = () => document.getElementById("offline-plate-sync");
+var show = (text, withButton, kind) => {
+  const p = plate();
+  if (!p) return;
+  p.classList.remove("d-none", "off", "syncing", "conflict");
+  p.classList.add(kind === "sync" ? "syncing" : kind);
+  plateText().textContent = text;
+  plateButton().classList.toggle("d-none", !withButton);
+};
+var hide = () => plate()?.classList.add("d-none");
+var refreshPending = async () => {
+  const pending2 = await pendingCount();
+  show(pending2 > 0 ? `\u041E\u0444\u043B\u0430\u0439\u043D \u2014 ${pending2} \u043D\u0435\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0445` : "\u041E\u0444\u043B\u0430\u0439\u043D", true, "off");
+};
+var syncNow = async () => {
+  show("\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F\u2026", false, "sync");
+  try {
+    const r = await rpc({ op: "sync", csrfToken: csrfToken() });
+    if (r.status === 409 || r.status === 422) {
+      show("\u041A\u043E\u043D\u0444\u043B\u0438\u043A\u0442 \u2014 \u0434\u0430\u043D\u043D\u044B\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B, \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0441\u0447\u0451\u0442", true, "conflict");
+      return;
+    }
+    if (navigator.onLine) {
+      goOnline();
+      hide();
+      return;
+    }
+    await refreshPending();
+  } catch {
+    await refreshPending();
+  }
+};
+var installSyncUi = () => {
+  window.addEventListener("badmr:offline-mode", (event) => {
+    if (event.detail === "online") {
+      hide();
+    } else {
+      void refreshPending();
+    }
+  });
+  window.addEventListener("online", () => void syncNow());
+  plateButton()?.addEventListener("click", () => void syncNow());
+  if (navigator.onLine === false) {
+    void refreshPending();
+  }
+};
+
 // src/public/offline/offline-main.ts
 installOfflineFetch();
+installSyncUi();

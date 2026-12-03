@@ -10,10 +10,11 @@
 //  - flush                        → сброс дампа в OPFS немедленно
 import { createClientDb, type ClientDb, type DbHandle } from "./client-db.ts";
 import { setLiveDb } from "./sqlite-driver.ts";
+import type { OpRecord } from "./op-log.ts";
 
 interface WorkerMessage {
   id: number;
-  op: "ensureDb" | "exec" | "transaction" | "exportBytes" | "flush" | "api" | "pending";
+  op: "ensureDb" | "exec" | "transaction" | "exportBytes" | "flush" | "api" | "pending" | "sync";
   method?: "run" | "get" | "all" | "exec";
   sql?: string;
   params?: unknown;
@@ -21,6 +22,7 @@ interface WorkerMessage {
   url?: string;
   query?: string;
   body?: string;
+  csrfToken?: string;
 }
 
 let clientDb: ClientDb | null = null;
@@ -29,7 +31,7 @@ let handle: DbHandle | null = null;
 // живой БД, поэтому модуль импортируется после setLiveDb
 interface OfflineApiLike {
   handleOffline(method: string, url: string, query: string, body: string): Promise<{ status: number; json: unknown }>;
-  opLog: { pendingOps(): { ts: number }[] };
+  opLog: { pendingOps(): OpRecord[] };
 }
 let api: OfflineApiLike | null = null;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -112,6 +114,65 @@ const scheduleFlush = () => {
   }, 1000);
 };
 
+interface SyncResult {
+  status: number;
+  applied: number;
+  version: number;
+  pending: number;
+}
+
+// синк наверх: реплей журнала на сервере, затем свежий снапшот вниз.
+// Сервер — истина: после реплея локальная БД целиком заменяется дампов
+// прода (протухшие рейтинги, чужие изменения). op_log — клиентская
+// таблица, в дампе сервера её нет: неуспевший примениться хвост журнала
+// переносится в новую БД вручную (в т.ч. записи, добавленные во время
+// синка), 409 сохраняет журнал целиком — судья может повторить синк.
+const syncUp = async (csrfToken: string): Promise<SyncResult> => {
+  if (!api || !handle) throw new Error("db-not-ready");
+  const ops = api.opLog.pendingOps();
+  let applied = 0;
+  // ts последней операции, применённой на сервере; всё, что больше, — хвост
+  let appliedUpTo = 0;
+  let status = 200;
+  if (ops.length) {
+    const res = await fetch("/api/sync/ops", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "CSRF-Token": csrfToken},
+      body: JSON.stringify({baseVersion: handle.version, ops}),
+    });
+    if (res.status === 409) {
+      status = 409;
+    } else if (res.status === 422) {
+      const body = await res.json() as { applied: number; failedOp?: { ts: number } };
+      status = 422;
+      applied = body.applied;
+      appliedUpTo = body.failedOp?.ts ?? 0;
+    } else if (res.ok) {
+      applied = ((await res.json()) as { applied: number }).applied;
+      appliedUpTo = ops[ops.length - 1].ts;
+    } else {
+      throw new Error(`синк не удался: ${res.status}`);
+    }
+  }
+
+  const tail = api.opLog.pendingOps().filter(o => o.ts > appliedUpTo);
+  const snap = await fetch("/api/sync/snapshot");
+  if (!snap.ok) {
+    throw new Error(`снапшот недоступен: ${snap.status}`);
+  }
+  const bytes = new Uint8Array(await snap.arrayBuffer());
+  const version = Number(snap.headers.get("X-Sync-Version") ?? 0);
+  handle.db.deserializeBytes(bytes);
+  handle.version = version;
+  const { default: OpLog } = await import("./op-log.ts");
+  const log = new OpLog(handle.db); // конструктор пересоздаёт op_log (IF NOT EXISTS)
+  for (const op of tail) {
+    log.appendOp(op);
+  }
+  await (await getOpfs()).write(handle.db.serializeBytes());
+  return {status, applied, version, pending: log.pendingOps().length};
+};
+
 const send = (id: number, ok: boolean, payload: object = {}) => {
   (self as unknown as Worker).postMessage({ id, ok, ...payload });
 };
@@ -159,6 +220,12 @@ self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
       case "pending": {
         if (!api) throw new Error("db-not-ready");
         send(id, true, { result: { pending: api.opLog.pendingOps().length } });
+        return;
+      }
+
+      case "sync": {
+        const result = await syncUp((event.data as { csrfToken: string }).csrfToken ?? "");
+        send(id, true, { result });
         return;
       }
 

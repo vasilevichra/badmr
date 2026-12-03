@@ -13001,6 +13001,51 @@ var init_sqlite_driver = __esm({
   }
 });
 
+// src/public/offline/op-log.ts
+var op_log_exports = {};
+__export(op_log_exports, {
+  default: () => op_log_default
+});
+var OpLog, op_log_default;
+var init_op_log = __esm({
+  "src/public/offline/op-log.ts"() {
+    "use strict";
+    OpLog = class {
+      db;
+      constructor(db2) {
+        this.db = db2;
+        this.db.exec(`CREATE TABLE IF NOT EXISTS op_log
+                  (
+                      ts     INTEGER PRIMARY KEY,
+                      method TEXT NOT NULL,
+                      url    TEXT NOT NULL,
+                      query  TEXT NOT NULL,
+                      body   TEXT NOT NULL
+                  )`);
+      }
+      appendOp(op) {
+        const last = this.db.get("SELECT max(ts) AS ts FROM op_log")?.ts ?? 0;
+        let ts = op.ts ?? Math.max(Date.now(), last + 1);
+        if (this.db.get("SELECT ts FROM op_log WHERE ts = ?", [ts])) {
+          ts = last + 1;
+        }
+        this.db.run(
+          "INSERT INTO op_log (ts, method, url, query, body) VALUES (?, ?, ?, ?, ?)",
+          [ts, op.method, op.url, op.query, op.body]
+        );
+        return { ...op, ts };
+      }
+      pendingOps() {
+        return this.db.all("SELECT ts, method, url, query, body FROM op_log ORDER BY ts");
+      }
+      clearOps(upToTs) {
+        this.db.run("DELETE FROM op_log WHERE ts <= ?", [upToTs]);
+      }
+    };
+    op_log_default = OpLog;
+  }
+});
+
 // src/public/offline/shims/test-db.ts
 var init_test_db = __esm({
   "src/public/offline/shims/test-db.ts"() {
@@ -32528,51 +32573,11 @@ var init_tournament_request = __esm({
   }
 });
 
-// src/public/offline/op-log.ts
-var OpLog, op_log_default;
-var init_op_log = __esm({
-  "src/public/offline/op-log.ts"() {
-    "use strict";
-    OpLog = class {
-      db;
-      constructor(db2) {
-        this.db = db2;
-        this.db.exec(`CREATE TABLE IF NOT EXISTS op_log
-                  (
-                      ts     INTEGER PRIMARY KEY,
-                      method TEXT NOT NULL,
-                      url    TEXT NOT NULL,
-                      query  TEXT NOT NULL,
-                      body   TEXT NOT NULL
-                  )`);
-      }
-      appendOp(op) {
-        const last = this.db.get("SELECT max(ts) AS ts FROM op_log")?.ts ?? 0;
-        let ts = op.ts ?? Math.max(Date.now(), last + 1);
-        if (this.db.get("SELECT ts FROM op_log WHERE ts = ?", [ts])) {
-          ts = last + 1;
-        }
-        this.db.run(
-          "INSERT INTO op_log (ts, method, url, query, body) VALUES (?, ?, ?, ?, ?)",
-          [ts, op.method, op.url, op.query, op.body]
-        );
-        return { ...op, ts };
-      }
-      pendingOps() {
-        return this.db.all("SELECT ts, method, url, query, body FROM op_log ORDER BY ts");
-      }
-      clearOps(upToTs) {
-        this.db.run("DELETE FROM op_log WHERE ts <= ?", [upToTs]);
-      }
-    };
-    op_log_default = OpLog;
-  }
-});
-
 // src/public/offline/api-handlers.ts
 var api_handlers_exports = {};
 __export(api_handlers_exports, {
-  OfflineApi: () => OfflineApi
+  OfflineApi: () => OfflineApi,
+  REGISTRY: () => REGISTRY
 });
 var gameService, matchService, courtService, stateService, num, str, REGISTRY, OfflineApi;
 var init_api_handlers = __esm({
@@ -32763,6 +32768,49 @@ var scheduleFlush = () => {
     })();
   }, 1e3);
 };
+var syncUp = async (csrfToken) => {
+  if (!api || !handle) throw new Error("db-not-ready");
+  const ops = api.opLog.pendingOps();
+  let applied = 0;
+  let appliedUpTo = 0;
+  let status = 200;
+  if (ops.length) {
+    const res = await fetch("/api/sync/ops", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CSRF-Token": csrfToken },
+      body: JSON.stringify({ baseVersion: handle.version, ops })
+    });
+    if (res.status === 409) {
+      status = 409;
+    } else if (res.status === 422) {
+      const body = await res.json();
+      status = 422;
+      applied = body.applied;
+      appliedUpTo = body.failedOp?.ts ?? 0;
+    } else if (res.ok) {
+      applied = (await res.json()).applied;
+      appliedUpTo = ops[ops.length - 1].ts;
+    } else {
+      throw new Error(`\u0441\u0438\u043D\u043A \u043D\u0435 \u0443\u0434\u0430\u043B\u0441\u044F: ${res.status}`);
+    }
+  }
+  const tail = api.opLog.pendingOps().filter((o) => o.ts > appliedUpTo);
+  const snap = await fetch("/api/sync/snapshot");
+  if (!snap.ok) {
+    throw new Error(`\u0441\u043D\u0430\u043F\u0448\u043E\u0442 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D: ${snap.status}`);
+  }
+  const bytes = new Uint8Array(await snap.arrayBuffer());
+  const version = Number(snap.headers.get("X-Sync-Version") ?? 0);
+  handle.db.deserializeBytes(bytes);
+  handle.version = version;
+  const { default: OpLog2 } = await Promise.resolve().then(() => (init_op_log(), op_log_exports));
+  const log = new OpLog2(handle.db);
+  for (const op of tail) {
+    log.appendOp(op);
+  }
+  await (await getOpfs()).write(handle.db.serializeBytes());
+  return { status, applied, version, pending: log.pendingOps().length };
+};
 var send = (id, ok, payload = {}) => {
   self.postMessage({ id, ok, ...payload });
 };
@@ -32805,6 +32853,11 @@ self.onmessage = async (event) => {
       case "pending": {
         if (!api) throw new Error("db-not-ready");
         send(id, true, { result: { pending: api.opLog.pendingOps().length } });
+        return;
+      }
+      case "sync": {
+        const result = await syncUp(event.data.csrfToken ?? "");
+        send(id, true, { result });
         return;
       }
       case "exec": {

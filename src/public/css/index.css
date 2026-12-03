@@ -4481,3 +4481,28 @@ body.phone .tournament-bracket-pocket-mobile::before {
   text-align: center;
   width: 2.2em;
 }
+
+/* Офлайн-индикатор: фиксированная плашка поверх шапки; цвета —
+   переменные bootstrap, тёмная тема наследуется автоматически */
+.offline-plate {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 1rem;
+  background: var(--bs-warning);
+  color: var(--bs-emphasis-color);
+}
+
+.offline-plate.syncing {
+  background: var(--bs-info);
+}
+
+.offline-plate.conflict {
+  background: var(--bs-danger);
+  color: #fff;
+}

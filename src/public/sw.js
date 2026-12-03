@@ -26,6 +26,7 @@ const PRECACHE = [
   '/js/offline-worker.js',
   '/offline/sqlite3.wasm',
   '/offline',
+  '/manifest.webmanifest',
   '/assets/icons/favicon.png',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
