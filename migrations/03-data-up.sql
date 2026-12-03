@@ -349,3 +349,5 @@ VALUES (1, '10100f', 'Чёрный'),
        (10, '614e25', 'Хаки'),
        (11, '6f7372', 'Серый'),
        (12, 'ff00ff', 'Розовый');
+-- версия данных офлайн-синка (см. sync_meta в 01-tables)
+INSERT INTO sync_meta (id, data_version) VALUES (1, 0);

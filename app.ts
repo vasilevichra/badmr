@@ -144,6 +144,7 @@ app.use('/api/cities', await import('./src/routes/city.ts').then(m => m.default)
 app.use('/api/teams', await import('./src/routes/team.ts').then(m => m.default));
 app.use('/api/units', await import('./src/routes/unit.ts').then(m => m.default));
 app.use('/api/auth', await import('./src/routes/auth.ts').then(m => m.default));
+app.use('/api/sync', await import('./src/routes/sync.ts').then(m => m.default));
 app.use('/api/vk', await import('./src/routes/vk.ts').then(m => m.default));
 
 app.use('/web/players', await import('./src/routes/web/player.ts').then(m => m.default));

@@ -417,6 +417,14 @@ CREATE TABLE team_order_110
     CHECK (ws1 != ws2)
 );
 
+-- версия данных для офлайн-синка: растёт на каждой успешной мутации
+-- (инкремент в res.promise); гейт реплея журнала — сверка baseVersion
+CREATE TABLE sync_meta
+(
+    id           INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    data_version INTEGER NOT NULL DEFAULT 0
+);
+
 -- перекрёстные ограничения значений defaults (CHECK не видит другие строки):
 -- max_point > game_point, B_max > C_max > D_max > E_max > F_max > G_max > H_max, r_max >= r_min;
 -- пока одной из строк нет, сравнение с NULL просто не срабатывает
