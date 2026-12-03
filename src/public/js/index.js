@@ -1,5 +1,11 @@
 $(document).ready(() => {
 
+  // PWA: service worker — офлайн-кеш статики; без него приложение
+  // не открывается без сети. Ошибка регистрации не мешает работе онлайн
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
   // скрытие блоков после перезагрузки страницы или логина
   $('.closable').each((i, el) => {
     if ($.cookie($(el).attr('id')) === 'false') {

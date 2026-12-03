@@ -1,72 +1,68 @@
-/* Service worker для PWA-режима badmr.ru.
- * Стратегии:
- *  - статика (/css, /js, /assets) — network-first: свежий файл всегда,
- *    кэш — только фолбэк для оффлайна. Раньше было cache-first — Safari
- *    неделями исполнял старый js после релиза (подгон названий табло
- *    не доходил до телефонов);
- *  - навигации и прочие документы — только сеть, без кеширования:
- *    разметка зависит от User-Agent (phone/desktop), а Cache API в
- *    Safari не учитывает Vary: User-Agent (см. fetch-обработчик).
- * При любых изменениях набора кешируемых файлов или стратегий поднимать
- * VERSION — иначе клиенты останутся на старой статике. */
-const VERSION = 'v5';
-const CACHE = `badmr-${VERSION}`;
-const STATIC_PREFIXES = ['/css/', '/js/', '/assets/'];
+// Service Worker офлайн-режима.
+// Инвариант: /api никогда не кешируется — офлайн-ответы на API отдаёт
+// перехватчик запросов в странице (offline-fetch), а не SW; кеш SW —
+// только статика и последние HTML страниц турниров (задача 8).
+const CACHE = 'badmr-v1';
+
+// ядро, без которого страница не поднимется без сети; остальная статика
+// кладётся в кеш при первом онлайн-визите (runtime-кеш ниже)
+const PRECACHE = [
+  '/css/index.css',
+  '/css/bootstrap.min.css',
+  '/css/bootstrap-icons.min.css',
+  '/js/jquery.min.js',
+  '/js/jquery.cookie.js',
+  '/js/bootstrap.bundle.min.js',
+  '/js/bootstrap-table.min.js',
+  '/js/ejs.js',
+  '/js/moment.min.js',
+  '/js/lodash.min.js',
+  '/js/lib.js',
+  '/js/share.js',
+  '/js/index.js',
+  '/js/game.js',
+  '/js/group.js',
+  '/assets/icons/favicon.png',
+  '/assets/icons/icon-192.png',
+  '/assets/icons/icon-512.png',
+  '/manifest.webmanifest',
+];
 
 self.addEventListener('install', (event) => {
-    event.waitUntil((async () => {
-        const cache = await caches.open(CACHE);
-        // манифест и иконки — чтобы установка работала даже в оффлайне
-        await cache.addAll([
-            '/manifest.webmanifest',
-            '/assets/icons/icon-192.png',
-            '/assets/icons/icon-512.png',
-        ]);
-        await self.skipWaiting();
-    })());
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil((async () => {
-        // удаляем кеши прошлых версий
-        const keys = await caches.keys();
-        await Promise.all(keys
-            .filter((k) => k !== CACHE)
-            .map((k) => caches.delete(k)));
-        await self.clients.claim();
-    })());
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (event) => {
-    const url = new URL(event.request.url);
-    if (url.origin !== self.location.origin) return; // внешние — мимо
+  const req = event.request;
+  if (req.method !== 'GET') return;
 
-    const isStatic = STATIC_PREFIXES.some((p) => url.pathname.startsWith(p));
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return;
 
-    if (isStatic) {
-        // network-first: свежая статика при любой онлайн-загрузке, кэш —
-        // только оффлайн-фолбэк. Свежий ответ кладём в кэш для оффлайна
-        event.respondWith((async () => {
-            try {
-                const res = await fetch(event.request);
-                if (res.ok) caches.open(CACHE).then((c) => c.put(event.request, res.clone()));
-                return res;
-            } catch {
-                const cached = await caches.match(event.request);
-                if (cached) return cached;
-                throw new Error('offline and not cached');
-            }
-        })());
-        return;
-    }
+  // API — всегда сеть: кешированный ответ API врёт о состоянии турнира
+  if (url.pathname.startsWith('/api/')) return;
 
-    if (event.request.mode === 'navigate' ||
-        (event.request.headers.get('accept') || '').includes('text/html')) {
-        // Документы НЕ кэшируются и оффлайн-фолбэк из кэша не отдаётся:
-        // разметка зависит от User-Agent (phone/desktop), а Cache API в
-        // Safari не учитывает Vary: User-Agent — при недоступной сети
-        // десктоп получал телефонную страницу (и наоборот). Статика
-        // выше по-прежнему в кэше, оффлайн-навигация просто падает.
-        return;
-    }
+  // навигации (HTML) — задача 8: cache-first по /t/*, пока каркас пропускает в сеть
+  if (req.mode === 'navigate') return;
+
+  // статика: cache-first, при промахе — сеть и пополнение кеша
+  event.respondWith(
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copy));
+      }
+      return res;
+    }))
+  );
 });
