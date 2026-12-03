@@ -32,7 +32,9 @@ let dbReady: Promise<unknown> | null = null;
 
 const getWorker = (): Worker => {
   if (!worker) {
-    worker = new Worker("/js/offline-worker.js");
+    // module-воркер: бандл содержит import.meta из глюев sqlite-wasm —
+    // классический воркер падает SyntaxError на парсе и молчит навсегда
+    worker = new Worker("/js/offline-worker.js", { type: "module" });
     worker.onmessage = (event: MessageEvent) => {
       const { id, ok, result, error } = event.data;
       const p = pending.get(id);

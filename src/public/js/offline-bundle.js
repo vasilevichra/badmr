@@ -13,7 +13,7 @@ var worker = null;
 var dbReady = null;
 var getWorker = () => {
   if (!worker) {
-    worker = new Worker("/js/offline-worker.js");
+    worker = new Worker("/js/offline-worker.js", { type: "module" });
     worker.onmessage = (event) => {
       const { id, ok, result, error } = event.data;
       const p = pending.get(id);
