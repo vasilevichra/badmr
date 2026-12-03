@@ -9,6 +9,7 @@ import GameService from "../../services/game.ts";
 import MatchService from "../../services/match.ts";
 import CourtService from "../../services/court.ts";
 import StateService from "../../services/state.ts";
+import CommonService from "../../services/common.ts";
 import requestedTournament from "../../tournament-request.ts";
 import type DB from "../../db.ts";
 import OpLog from "./op-log.ts";
@@ -17,6 +18,7 @@ const gameService = new GameService();
 const matchService = new MatchService();
 const courtService = new CourtService();
 const stateService = new StateService();
+const commonService = new CommonService();
 
 interface Ctx {
   url: string;
@@ -73,7 +75,12 @@ export const REGISTRY: Entry[] = [
   }},
   {method: "GET", pattern: /^\/api\/matches\/unfinished$/, handle: ({tournament}) => matchService.getAllUnfinished(tournament)},
   {method: "GET", pattern: /^\/api\/matches\/bracket110$/, handle: ({query, tournament}) => matchService.bracket110(tournament, num(query.group))},
+  {method: "POST", pattern: /^\/api\/matches\/create$/, handle: ({body}) =>
+      matchService.create(num(String(body.user_1_id)), num(String(body.user_2_id)), num(String(body.user_3_id)), num(String(body.user_4_id)))},
   {method: "POST", pattern: /^\/api\/matches\/delete\/(\d+)$/, handle: ({url}) => matchService.deleteById(num(url.match(/^\/api\/matches\/delete\/(\d+)$/)![1]))},
+
+  // --- подбор (select.js): готовые игроки и вызов на корт ---
+  {method: "GET", pattern: /^\/api\/common\/ready\/?$/, handle: ({tournament}) => commonService.ready(tournament)},
 
   // --- состояние и корты ---
   {method: "GET", pattern: /^\/api\/state\/select/, handle: () => ({results: stateService.select()})},

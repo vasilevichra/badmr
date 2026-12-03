@@ -32552,6 +32552,405 @@ var init_state2 = __esm({
   }
 });
 
+// src/services/pairing.ts
+var PRIORITY, DEFAULT_MODEL, MIN_SAMPLES, fitThreeGameModel, threeGameProb, predict, FIELD_DIR, fieldValue, buildCandidates, lexLess, solutionKeys, matchLess, disjoint, extendable, optimize;
+var init_pairing = __esm({
+  "src/services/pairing.ts"() {
+    "use strict";
+    PRIORITY = ["matches", "rematch", "played", "balance", "diff", "friends"];
+    DEFAULT_MODEL = { a: 0, b1: 0.3, b2: 0.3 };
+    MIN_SAMPLES = 20;
+    fitThreeGameModel = (samples) => {
+      if (samples.length < MIN_SAMPLES) {
+        return { ...DEFAULT_MODEL };
+      }
+      const model = { ...DEFAULT_MODEL };
+      const lr = 0.3;
+      for (let iter = 0; iter < 400; iter++) {
+        let ga = 0, g1 = 0, g2 = 0;
+        for (const s of samples) {
+          const x1 = s.avgDiff / 10;
+          const x2 = s.spread / 100;
+          const p = predict(model, s.avgDiff, s.spread);
+          const err = p - s.threeGames;
+          ga += err;
+          g1 += err * x1;
+          g2 += err * x2;
+        }
+        const n = samples.length;
+        model.a -= lr * ga / n;
+        model.b1 += lr * g1 / n;
+        model.b2 += lr * g2 / n;
+      }
+      model.b1 = Math.min(5, Math.max(0.02, model.b1));
+      model.b2 = Math.min(5, Math.max(0.02, model.b2));
+      return model;
+    };
+    threeGameProb = (model, avgDiff, spread) => predict(model, avgDiff, spread);
+    predict = (m, avgDiff, spread) => {
+      const z = m.a - m.b1 * (avgDiff / 10) - m.b2 * (spread / 100);
+      return 1 / (1 + Math.exp(-z));
+    };
+    FIELD_DIR = {
+      played: 1,
+      matches: 1,
+      diff: 1,
+      friends: -1,
+      rematch: 1,
+      balance: -1
+    };
+    fieldValue = (c, name) => Number(c[name] ?? 0);
+    buildCandidates = (readyRows, buddies, recentDuos, recentQuads, opts) => {
+      const { delta, proc, fifty, model } = opts;
+      const byId = new Map(readyRows.map((u) => [u.user_id, u]));
+      const chance = (id1, id2) => buddies.get(id1)?.get(id2) ?? null;
+      const exceeds = (r1, r2) => proc > 0 && Math.max(r1, r2) > (r1 + r2) / 2 * (1 + proc / 100);
+      const duoKey = (a, b) => `${Math.min(a, b)}-${Math.max(a, b)}`;
+      const quadKey = (ids) => [...ids].sort((x, y) => x - y).join("-");
+      const winsLast = (p) => p.reduce((n, x) => n + (x.won === 1 ? 1 : 0), 0);
+      const winsMore = (p, q) => {
+        const wins1 = p[0].wins + p[1].wins;
+        const wins2 = q[0].wins + q[1].wins;
+        const matches1 = p[0].matches + p[1].matches;
+        const matches2 = q[0].matches + q[1].matches;
+        return wins1 * matches2 > wins2 * matches1;
+      };
+      const sum = (p) => p[0].rating + p[1].rating;
+      const favoriteOf = (p1, p2) => {
+        const wl1 = winsLast(p1), wl2 = winsLast(p2);
+        if (wl1 !== wl2) return wl1 > wl2 ? 1 : 2;
+        if (winsMore(p1, p2)) return 1;
+        if (winsMore(p2, p1)) return 2;
+        return 0;
+      };
+      const keys = [];
+      const sums = [];
+      for (let i = 0; i < readyRows.length; i++) {
+        for (let j = i + 1; j < readyRows.length; j++) {
+          keys.push([readyRows[i].user_id, readyRows[j].user_id]);
+          sums.push(readyRows[i].rating + readyRows[j].rating);
+        }
+      }
+      const candidates = [];
+      for (let a = 0; a < keys.length; a++) {
+        const [i1, i2] = keys[a];
+        const row1 = byId.get(i1), row2 = byId.get(i2);
+        if (exceeds(row1.rating, row2.rating)) continue;
+        for (let b = a + 1; b < keys.length; b++) {
+          const [j1, j2] = keys[b];
+          if (i1 === j1 || i1 === j2 || i2 === j1 || i2 === j2) continue;
+          const diff = Math.abs(sums[a] - sums[b]);
+          if (diff > delta) continue;
+          const row3 = byId.get(j1), row4 = byId.get(j2);
+          if (exceeds(row3.rating, row4.rating)) continue;
+          const teams = [[row1, row2], [row3, row4]];
+          const favorite = favoriteOf(teams[0], teams[1]);
+          const chance1 = chance(i1, i2);
+          const chance2 = chance(j1, j2);
+          const ids = [i1, i2, j1, j2];
+          const spread = Math.max(
+            Math.abs(row1.rating - row2.rating),
+            Math.abs(row3.rating - row4.rating)
+          );
+          const rematch = (recentDuos.has(duoKey(i1, i2)) ? 1 : 0) + (recentDuos.has(duoKey(j1, j2)) ? 1 : 0) + (recentQuads.has(quadKey(ids)) ? 1 : 0);
+          const pair = {
+            players1: [row1, row2],
+            players2: [row3, row4],
+            diff,
+            matches: row1.matches + row2.matches + row3.matches + row4.matches,
+            played: row1.played + row2.played + row3.played + row4.played,
+            chance1,
+            chance2,
+            friends: (chance1 ?? 0) + (chance2 ?? 0)
+          };
+          if (fifty) {
+            pair.favorite = favorite;
+          }
+          candidates.push({
+            pair,
+            ids,
+            diff,
+            matches: row1.matches + row2.matches + row3.matches + row4.matches,
+            played: row1.played + row2.played + row3.played + row4.played,
+            friends: (chance1 ?? 0) + (chance2 ?? 0),
+            rematch,
+            balance: threeGameProb(model, diff / 2, spread),
+            sig: quadKey(ids)
+          });
+        }
+      }
+      if (fifty) {
+        const correct = candidates.filter((c) => {
+          const fav = c.pair.favorite;
+          if (fav === 0) return true;
+          const s1 = c.pair.players1.reduce((n, p) => n + p.rating, 0);
+          const s2 = c.pair.players2.reduce((n, p) => n + p.rating, 0);
+          return fav === 1 ? s1 <= s2 : s2 <= s1;
+        });
+        if (correct.length > 0) {
+          return correct;
+        }
+      }
+      return candidates;
+    };
+    lexLess = (x, y) => {
+      for (let i = 0; i < x.length; i++) {
+        if (x[i] !== y[i]) return x[i] < y[i];
+      }
+      return false;
+    };
+    solutionKeys = (solution, priority) => {
+      const keys = [-solution.length];
+      for (const name of priority) {
+        const dir = FIELD_DIR[name] ?? 1;
+        keys.push(dir * solution.reduce((s, c) => s + fieldValue(c, name), 0));
+      }
+      keys.push(...solution.map((c) => c.sig).sort());
+      return keys;
+    };
+    matchLess = (x, y, priority) => {
+      for (const name of priority) {
+        const dir = FIELD_DIR[name] ?? 1;
+        const d = (fieldValue(x, name) - fieldValue(y, name)) * dir;
+        if (d !== 0) return d < 0;
+      }
+      return false;
+    };
+    disjoint = (c, solution) => solution.every((m) => m.ids.every((id) => !c.ids.includes(id)));
+    extendable = (c, taken, pool, maxMatches) => {
+      if (taken.length + 1 >= maxMatches) return true;
+      return pool.some((d) => d !== c && !taken.includes(d) && disjoint(d, [...taken, c]));
+    };
+    optimize = (candidates, maxMatches, priority = PRIORITY) => {
+      if (candidates.length === 0 || maxMatches <= 0) return [];
+      const solution = [];
+      for (let court = 0; court < maxMatches; court++) {
+        let best;
+        for (const c of candidates) {
+          if (!disjoint(c, solution) || solution.includes(c)) continue;
+          if (!extendable(c, solution, candidates, maxMatches)) continue;
+          if (!best || matchLess(c, best, priority)) best = c;
+        }
+        if (!best) {
+          for (const c of candidates) {
+            if (!disjoint(c, solution) || solution.includes(c)) continue;
+            if (!best || matchLess(c, best, priority)) best = c;
+          }
+        }
+        if (!best) break;
+        solution.push(best);
+      }
+      const better = (trial) => lexLess(solutionKeys(trial, priority), solutionKeys(solution, priority));
+      let improved = true;
+      for (let guard = 0; improved && guard < 100; guard++) {
+        improved = false;
+        if (solution.length < maxMatches) {
+          for (const c of candidates) {
+            if (!disjoint(c, solution)) continue;
+            solution.push(c);
+            improved = true;
+            break;
+          }
+        }
+        if (improved) continue;
+        outer:
+          for (let i = 0; i < solution.length; i++) {
+            const rest = solution.filter((_, idx) => idx !== i);
+            for (const c of candidates) {
+              if (c === solution[i] || !disjoint(c, rest)) continue;
+              const trial = [...rest.slice(0, i), c, ...rest.slice(i)];
+              if (better(trial)) {
+                solution.splice(0, solution.length, ...trial);
+                improved = true;
+                break outer;
+              }
+            }
+          }
+        if (improved) continue;
+        outer2:
+          for (let i = 0; i < solution.length; i++) {
+            for (let j = i + 1; j < solution.length; j++) {
+              const eight = /* @__PURE__ */ new Set([...solution[i].ids, ...solution[j].ids]);
+              const local = candidates.filter((c) => c.ids.every((id) => eight.has(id)));
+              const current = [solution[i], solution[j]];
+              for (let a = 0; a < local.length; a++) {
+                for (let b = a + 1; b < local.length; b++) {
+                  if (!disjoint(local[b], [local[a]])) continue;
+                  const trial = [local[a], local[b]];
+                  if (lexLess(solutionKeys(trial, priority), solutionKeys(current, priority))) {
+                    solution.splice(i, 1, trial[0]);
+                    solution.splice(j, 1, trial[1]);
+                    improved = true;
+                    break outer2;
+                  }
+                }
+              }
+            }
+          }
+      }
+      return solution.map((c) => c.pair);
+    };
+  }
+});
+
+// src/services/common.ts
+var settingsService5, courtService, DELTA_MIN, DELTA_MAX, DELTA_AUTO_SHIFT, Common2, common_default2;
+var init_common2 = __esm({
+  "src/services/common.ts"() {
+    "use strict";
+    init_common();
+    init_user();
+    init_settings2();
+    init_court2();
+    init_pairing();
+    settingsService5 = new settings_default2();
+    courtService = new court_default2();
+    DELTA_MIN = 10;
+    DELTA_MAX = 300;
+    DELTA_AUTO_SHIFT = 0.15;
+    Common2 = class _Common {
+      repository;
+      userRepository;
+      /**
+       * Создаёт singleton-экземпляр. Повторные вызовы конструктора
+       * возвращают существующий экземпляр вместо создания нового.
+       */
+      constructor() {
+        if (_Common._instance) {
+          return _Common._instance;
+        }
+        _Common._instance = this;
+        this.repository = new common_default();
+        this.userRepository = new user_default();
+      }
+      /**
+       * Определяет тип устройства клиента: на отладочном зеркале m.badmr.ru —
+       * всегда "phone" независимо от User-Agent (можно смотреть мобильную
+       * вёрстку с десктопа), иначе — по заголовку User-Agent.
+       * @param req Express-запрос с применённым middleware `express-useragent`.
+       * @returns "phone" для мобильных User-Agent и зеркала m.*, иначе "desktop".
+       */
+      device = (req) => {
+        const host = req.get("host") ?? "";
+        if (host.startsWith("m.")) {
+          return "phone";
+        }
+        const useragent = req.useragent;
+        if (useragent?.isMobile) {
+          return "phone";
+        } else {
+          return "desktop";
+        }
+      };
+      /**
+       * Формирует пары для матчей на всех доступных кортах — раунд целиком.
+       *
+       * Кандидаты фильтруются настройками DELTA, PROC и FIFTY (семантика
+       * прежнего посортового calcReadyRec), после чего оптимизатор
+       * (src/services/pairing.ts) собирает набор непересекающихся матчей:
+       * жадный старт и локальный поиск, минимизирующий агрегаты полей
+       * фиксированного PRIORITY по всему раунду (порядок — выравнивание
+       * числа матчей, анти-риматч, ротация отдыха, конкурентность, разница
+       * рейтингов, совместный винрейт напарников).
+       *
+       * При включённой delta_auto дельта сужается/расширяется на 15% в
+       * зависимости от доли матчей в три игры среди последних delta_auto_window
+       * завершённых матчей турнира (меньше delta_auto_lower% — сузить,
+       * больше delta_auto_upper% — расширить).
+       * @returns Массив рассчитанных пар — до одного матча на доступный корт
+       * (пустой, если доступных кортов нет или кандидатов нет).
+       */
+      ready = async (tournamentId) => {
+        const availableCourts = await courtService.countAvailable(tournamentId);
+        if (availableCourts === 0) {
+          return [];
+        }
+        const rawDelta = Number(settingsService5.get(settingsService5.opt.DELTA, tournamentId));
+        const delta = await this.effectiveDelta(rawDelta, tournamentId);
+        const fifty = settingsService5.get(settingsService5.opt.FIFTY, tournamentId) === "1";
+        const proc = Number(settingsService5.get(settingsService5.opt.PROC, tournamentId));
+        const readyRows = await this.repository.ready([], tournamentId);
+        const matchesLimit = Number(settingsService5.get("matches", tournamentId));
+        const eligibleRows = matchesLimit > 0 ? readyRows.filter((r) => Number(r.matches) < matchesLimit) : readyRows;
+        if (eligibleRows.length < 4) {
+          return [];
+        }
+        const remaining = matchesLimit > 0 ? eligibleRows.reduce((sum, r) => sum + Math.max(0, matchesLimit - Number(r.matches)), 0) : 0;
+        const lastMatch = remaining === 4;
+        const buddies = /* @__PURE__ */ new Map();
+        for (const row of eligibleRows) {
+          const partnerRates = /* @__PURE__ */ new Map();
+          for (const b of await this.userRepository.getBuddiesById(row.user_id)) {
+            partnerRates.set(b.user_id, b.win_rate);
+          }
+          buddies.set(row.user_id, partnerRates);
+        }
+        const window2 = Number(settingsService5.get(settingsService5.opt.REMATCH_WINDOW, tournamentId));
+        const recent = await this.repository.recentFinished(tournamentId, window2);
+        const duoKey = (a, b) => `${Math.min(a, b)}-${Math.max(a, b)}`;
+        const quadKey = (ids) => [...ids].sort((x, y) => x - y).join("-");
+        const recentDuos = /* @__PURE__ */ new Set();
+        const recentQuads = /* @__PURE__ */ new Set();
+        for (const m of recent) {
+          const ids = [m.user_1_id, m.user_2_id, m.user_3_id, m.user_4_id];
+          recentQuads.add(quadKey(ids));
+          recentDuos.add(duoKey(ids[0], ids[1]));
+          recentDuos.add(duoKey(ids[2], ids[3]));
+        }
+        const wins = Number(settingsService5.get(settingsService5.opt.WINS, tournamentId)) || 2;
+        const history = await this.repository.threeGameHistory(tournamentId);
+        const samples = history.map((h) => ({
+          avgDiff: Math.abs((h.p1 + h.p2) / 2 - (h.p3 + h.p4) / 2),
+          spread: Math.max(Math.abs(h.p1 - h.p2), Math.abs(h.p3 - h.p4)),
+          threeGames: h.lost_1 === wins - 1 || h.lost_2 === wins - 1 ? 1 : 0
+        }));
+        const model = fitThreeGameModel(samples);
+        const candidates = buildCandidates(
+          eligibleRows,
+          buddies,
+          recentDuos,
+          recentQuads,
+          { delta: lastMatch ? Infinity : delta, proc: lastMatch ? 0 : proc, fifty: lastMatch ? false : fifty, model }
+        );
+        const pairs = optimize(candidates, availableCourts, lastMatch ? ["diff"] : PRIORITY);
+        return pairs;
+      };
+      /**
+       * Эффективная дельта подбора: при выключенной delta_auto — сама дельта.
+       * При включённой — сдвиг на ±15% от доли матчей в три игры среди
+       * последних delta_auto_window завершённых матчей турнира: меньше
+       * delta_auto_lower% — матчи слишком односторонние, дельта сужается;
+       * больше delta_auto_upper% — расширяется. Результат ограничен
+       * диапазоном [10, 300].
+       */
+      async effectiveDelta(rawDelta, tournamentId) {
+        if (settingsService5.get(settingsService5.opt.DELTA_AUTO, tournamentId) !== "1") {
+          return rawDelta;
+        }
+        const wins = Number(settingsService5.get(settingsService5.opt.WINS, tournamentId)) || 2;
+        const window2 = Number(settingsService5.get(settingsService5.opt.DELTA_AUTO_WINDOW, tournamentId));
+        const lower = Number(settingsService5.get(settingsService5.opt.DELTA_AUTO_LOWER, tournamentId)) / 100;
+        const upper = Number(settingsService5.get(settingsService5.opt.DELTA_AUTO_UPPER, tournamentId)) / 100;
+        const history = await this.repository.threeGameHistory(tournamentId);
+        const recent = history.slice(-window2);
+        if (recent.length === 0) {
+          return rawDelta;
+        }
+        const threeGames = recent.filter((h) => h.lost_1 === wins - 1 || h.lost_2 === wins - 1).length;
+        const share = threeGames / recent.length;
+        let delta = rawDelta;
+        if (share < lower) {
+          delta = Math.ceil(rawDelta * (1 - DELTA_AUTO_SHIFT));
+        } else if (share > upper) {
+          delta = Math.floor(rawDelta * (1 + DELTA_AUTO_SHIFT));
+        }
+        return Math.min(DELTA_MAX, Math.max(DELTA_MIN, delta));
+      }
+    };
+    common_default2 = Common2;
+  }
+});
+
 // src/tournament-request.ts
 var tournamentService2, tournament_request_default;
 var init_tournament_request = __esm({
@@ -32579,7 +32978,7 @@ __export(api_handlers_exports, {
   OfflineApi: () => OfflineApi,
   REGISTRY: () => REGISTRY
 });
-var gameService, matchService, courtService, stateService, num, str, REGISTRY, OfflineApi;
+var gameService, matchService, courtService2, stateService, commonService, num, str, REGISTRY, OfflineApi;
 var init_api_handlers = __esm({
   "src/public/offline/api-handlers.ts"() {
     "use strict";
@@ -32587,12 +32986,14 @@ var init_api_handlers = __esm({
     init_match2();
     init_court2();
     init_state2();
+    init_common2();
     init_tournament_request();
     init_op_log();
     gameService = new game_default2();
     matchService = new match_default2();
-    courtService = new court_default2();
+    courtService2 = new court_default2();
     stateService = new state_default2();
+    commonService = new common_default2();
     num = (v2) => Number(v2);
     str = (v2) => String(v2);
     REGISTRY = [
@@ -32625,16 +33026,19 @@ var init_api_handlers = __esm({
       } },
       { method: "GET", pattern: /^\/api\/matches\/unfinished$/, handle: ({ tournament: tournament2 }) => matchService.getAllUnfinished(tournament2) },
       { method: "GET", pattern: /^\/api\/matches\/bracket110$/, handle: ({ query, tournament: tournament2 }) => matchService.bracket110(tournament2, num(query.group)) },
+      { method: "POST", pattern: /^\/api\/matches\/create$/, handle: ({ body }) => matchService.create(num(String(body.user_1_id)), num(String(body.user_2_id)), num(String(body.user_3_id)), num(String(body.user_4_id))) },
       { method: "POST", pattern: /^\/api\/matches\/delete\/(\d+)$/, handle: ({ url }) => matchService.deleteById(num(url.match(/^\/api\/matches\/delete\/(\d+)$/)[1])) },
+      // --- подбор (select.js): готовые игроки и вызов на корт ---
+      { method: "GET", pattern: /^\/api\/common\/ready\/?$/, handle: ({ tournament: tournament2 }) => commonService.ready(tournament2) },
       // --- состояние и корты ---
       { method: "GET", pattern: /^\/api\/state\/select/, handle: () => ({ results: stateService.select() }) },
-      { method: "GET", pattern: /^\/api\/courts\/?$/, handle: ({ tournament: tournament2 }) => courtService.getAll(tournament2) },
-      { method: "POST", pattern: /^\/api\/courts\/create$/, handle: ({ tournament: tournament2 }) => courtService.create(tournament2) },
-      { method: "POST", pattern: /^\/api\/courts\/enable$/, handle: ({ tournament: tournament2 }) => courtService.enableAll(tournament2) },
-      { method: "POST", pattern: /^\/api\/courts\/enable\/(\d+)$/, handle: ({ url, tournament: tournament2 }) => courtService.enable(num(url.match(/^\/api\/courts\/enable\/(\d+)$/)[1]), tournament2) },
-      { method: "POST", pattern: /^\/api\/courts\/disable$/, handle: ({ tournament: tournament2 }) => courtService.disableAll(tournament2) },
-      { method: "POST", pattern: /^\/api\/courts\/disable\/(\d+)$/, handle: ({ url, tournament: tournament2 }) => courtService.disable(num(url.match(/^\/api\/courts\/disable\/(\d+)$/)[1]), tournament2) },
-      { method: "POST", pattern: /^\/api\/courts\/delete\/(\d+)$/, handle: ({ url }) => courtService.delete(num(url.match(/^\/api\/courts\/delete\/(\d+)$/)[1])) }
+      { method: "GET", pattern: /^\/api\/courts\/?$/, handle: ({ tournament: tournament2 }) => courtService2.getAll(tournament2) },
+      { method: "POST", pattern: /^\/api\/courts\/create$/, handle: ({ tournament: tournament2 }) => courtService2.create(tournament2) },
+      { method: "POST", pattern: /^\/api\/courts\/enable$/, handle: ({ tournament: tournament2 }) => courtService2.enableAll(tournament2) },
+      { method: "POST", pattern: /^\/api\/courts\/enable\/(\d+)$/, handle: ({ url, tournament: tournament2 }) => courtService2.enable(num(url.match(/^\/api\/courts\/enable\/(\d+)$/)[1]), tournament2) },
+      { method: "POST", pattern: /^\/api\/courts\/disable$/, handle: ({ tournament: tournament2 }) => courtService2.disableAll(tournament2) },
+      { method: "POST", pattern: /^\/api\/courts\/disable\/(\d+)$/, handle: ({ url, tournament: tournament2 }) => courtService2.disable(num(url.match(/^\/api\/courts\/disable\/(\d+)$/)[1]), tournament2) },
+      { method: "POST", pattern: /^\/api\/courts\/delete\/(\d+)$/, handle: ({ url }) => courtService2.delete(num(url.match(/^\/api\/courts\/delete\/(\d+)$/)[1])) }
     ];
     OfflineApi = class {
       opLog;

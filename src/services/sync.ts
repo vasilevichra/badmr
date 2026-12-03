@@ -16,6 +16,7 @@ import GameService from './game.ts';
 import MatchService from './match.ts';
 import CourtService from './court.ts';
 import StateService from './state.ts';
+import CommonService from './common.ts';
 import requestedTournament from '../tournament-request.ts';
 import SyncRepo from '../repositories/sync.ts';
 import Repository from '../repositories/common.ts';
@@ -47,6 +48,7 @@ const gameService = new GameService();
 const matchService = new MatchService();
 const courtService = new CourtService();
 const stateService = new StateService();
+const commonService = new CommonService();
 
 const num = (v: string | undefined): number => Number(v);
 const str = (v: string | undefined): string => String(v);
@@ -71,6 +73,8 @@ export const REPLAY: ReplayEntry[] = [
     const {match_id, lost_1_by, lost_2_by, created_at} = body;
     return gameService.create(num(String(match_id)), (lost_1_by as string) || null, (lost_2_by as string) || null, created_at as string);
   }},
+  {method: "POST", pattern: /^\/api\/matches\/create$/, handle: ({body}) =>
+      matchService.create(num(String(body.user_1_id)), num(String(body.user_2_id)), num(String(body.user_3_id)), num(String(body.user_4_id)))},
   {method: "POST", pattern: /^\/api\/matches\/delete\/(\d+)$/, handle: ({url}) => matchService.deleteById(num(url.match(/^\/api\/matches\/delete\/(\d+)$/)![1]))},
 
   // --- корты ---
