@@ -299,6 +299,11 @@ router.get(
     }
 );
 
+// заглушка для SW: навигация без сети на страницу, не открывавшуюся онлайн
+router.get('/offline', (req, res) => {
+  res.render('offline');
+});
+
 // старые ссылки (шера, чаты) живут долго — не рвём их
 router.get(
     '/tournament/:id',

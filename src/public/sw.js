@@ -22,6 +22,10 @@ const PRECACHE = [
   '/js/index.js',
   '/js/game.js',
   '/js/group.js',
+  '/js/offline-bundle.js',
+  '/js/offline-worker.js',
+  '/offline/sqlite3.wasm',
+  '/offline',
   '/assets/icons/favicon.png',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
@@ -52,8 +56,22 @@ self.addEventListener('fetch', (event) => {
   // API — всегда сеть: кешированный ответ API врёт о состоянии турнира
   if (url.pathname.startsWith('/api/')) return;
 
-  // навигации (HTML) — задача 8: cache-first по /t/*, пока каркас пропускает в сеть
-  if (req.mode === 'navigate') return;
+  // навигации (HTML): онлайн — сеть и пополнение кеша для страниц
+  // турниров; офлайн — последний закешированный HTML, без него — заглушка
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res.ok && url.pathname.startsWith('/t/')) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() =>
+        caches.match(req).then((hit) => hit || caches.match('/offline'))
+      )
+    );
+    return;
+  }
 
   // статика: cache-first, при промахе — сеть и пополнение кеша
   event.respondWith(

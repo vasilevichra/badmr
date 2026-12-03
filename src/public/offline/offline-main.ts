@@ -1,5 +1,6 @@
 // Модуль главного потока офлайн-режима: точка сборки offline-bundle.js.
-// Наполнение — задачи 5-8 плана offline-pwa (ensureDb, перехват запросов,
-// синк). Каркас экспортирует флаг сборки для проверки подключения.
+// Подключается скриптом на страницах; включает перехват запросов.
+// Логика синка и плашки — sync.ts (задача 10).
+import { installOfflineFetch } from "./offline-fetch.ts";
 
-export const OFFLINE_BUILD = true;
+installOfflineFetch();

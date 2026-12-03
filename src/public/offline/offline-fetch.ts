@@ -1,0 +1,168 @@
+// Перехват запросов страницы в офлайне (главный поток, без тестов по
+// конвенции проекта; поведение проверяется приёмкой задачи 11).
+//
+// Включается, когда navigator.onLine === false, либо после первого
+// сетевого сбоя ($.ajax/fetch со status 0) — транзиентный разрыв во
+// время игры самый частый реальный случай. По событию online перехват
+// выключается (синк вешается на то же событие в sync.ts, задача 10).
+//
+// Режим публикуется событием badmr:offline-mode (detail: Mode):
+//  - online          — плашка скрыта;
+//  - offline-pending — есть несинхронизированные операции (N в detail2? нет — счётчик слушатель берёт сам);
+//  - offline-clean   — офлайн без изменений.
+declare const $: any;
+
+export type Mode = "online" | "offline-pending" | "offline-clean";
+
+let mode: Mode = "online";
+
+export const getMode = (): Mode => mode;
+
+export const setMode = (next: Mode): void => {
+  mode = next;
+  window.dispatchEvent(new CustomEvent("badmr:offline-mode", { detail: next }));
+};
+
+// --- RPC к воркеру (см. db-worker.ts) ---
+let seq = 0;
+const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+
+let worker: Worker | null = null;
+let dbReady: Promise<unknown> | null = null;
+
+const getWorker = (): Worker => {
+  if (!worker) {
+    worker = new Worker("/js/offline-worker.js");
+    worker.onmessage = (event: MessageEvent) => {
+      const { id, ok, result, error } = event.data;
+      const p = pending.get(id);
+      if (!p) return;
+      pending.delete(id);
+      if (ok) p.resolve(result);
+      else p.reject(new Error(error));
+    };
+  }
+  return worker;
+};
+
+const rpc = <T>(msg: Record<string, unknown>): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+    getWorker().postMessage({ id, ...msg });
+  });
+
+/** Готовность локальной БД воркера — нужна и синку (задача 10). */
+export const ensureOffline = (): Promise<unknown> => (dbReady ??= rpc({ op: "ensureDb" }));
+
+/** Журнал несинхронизированных операций — счётчик для плашки. */
+export const pendingCount = (): Promise<number> =>
+  rpc<{ pending: number }>({ op: "pending" }).then(r => r.pending).catch(() => 0);
+
+let active = false;
+
+const isActive = (): boolean => active || navigator.onLine === false;
+
+const splitUrl = (u: string): { path: string; query: string } => {
+  const i = u.indexOf("?");
+  return i === -1 ? { path: u, query: "" } : { path: u.slice(0, i), query: u.slice(i + 1) };
+};
+
+const isApi = (path: string): boolean => path.startsWith("/api/");
+
+// тело запроса приводится к одному формату журнала (JSON-строка):
+// jQuery к этому моменту мог уже сериализовать данные в urlencoded
+const toJsonBody = (data: unknown): string => {
+  if (data == null) return "";
+  if (typeof data === "string") {
+    if (!data.trim().startsWith("{")) {
+      return JSON.stringify(Object.fromEntries(new URLSearchParams(data)));
+    }
+    return data;
+  }
+  return JSON.stringify(data);
+};
+
+interface ApiResult {
+  status: number;
+  json: unknown;
+  pending: number;
+}
+
+const offlineApi = async (method: string, path: string, query: string, body: string): Promise<ApiResult> => {
+  await ensureOffline();
+  return rpc<ApiResult>({ op: "api", method, url: path, query, body });
+};
+
+// ответ в форме jqXHR: resolve(data, 'success', xhrLike) питает и
+// колбэки $.post, и .done/.then вызывателей; ошибки — reject с фейковым
+// xhr, у которого читают status и responseJSON
+const offlineJq = (method: string, path: string, query: string, body: string): any => {
+  const d = $.Deferred();
+  void offlineApi(method, path, query, body)
+    .then(({ status, json }) => {
+      if (status === 200) {
+        d.resolve(json, "success", { status: 200 });
+      } else {
+        d.reject({ status, responseJSON: json, getResponseHeader: () => null }, "error", new Error(String(status)));
+      }
+    })
+    .catch((e: Error) => {
+      d.reject({ status: 0, responseJSON: { error: e.message }, getResponseHeader: () => null }, "error", e);
+    });
+  return d.promise();
+};
+
+const activate = (): void => {
+  if (active) return;
+  active = true;
+  setMode("offline-clean");
+  void ensureOffline();
+};
+
+const deactivate = (): void => {
+  active = false;
+  setMode("online");
+};
+
+export const installOfflineFetch = (): void => {
+  const origAjax = $.ajax.bind($);
+  $.ajax = (...args: any[]) => {
+    const settings = (typeof args[0] === "string" ? args[1] : args[0]) ?? {};
+    const url: string = typeof args[0] === "string" ? args[0] : settings.url ?? "";
+    const { path, query } = splitUrl(url);
+    if (!isApi(path)) return origAjax(...args);
+
+    if (isActive()) {
+      const method = (settings.type ?? settings.method ?? "GET").toUpperCase();
+      return offlineJq(method, path, query, toJsonBody(settings.data));
+    }
+
+    const jq = origAjax(...args);
+    // сетевой сбой во время игры: включаем офлайн; сам провалившийся
+    // запрос не переповторяем — судья нажмёт ещё раз, поле живое
+    jq.fail((_xhr: any, textStatus: string) => {
+      if (textStatus === "error" && (navigator.onLine === false || jq.status === 0)) activate();
+    });
+    return jq;
+  };
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const { path, query } = splitUrl(url);
+    if (isApi(path) && isActive()) {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const { status, json } = await offlineApi(method, path, query, toJsonBody(init?.body));
+      return new Response(JSON.stringify(json), { status, headers: { "Content-Type": "application/json" } });
+    }
+    return origFetch(input, init);
+  };
+
+  window.addEventListener("online", () => {
+    if (active) deactivate();
+  });
+
+  // старт уже офлайн (открыли кешированную страницу в авиарежиме)
+  if (navigator.onLine === false) activate();
+};

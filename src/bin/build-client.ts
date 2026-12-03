@@ -27,6 +27,24 @@ const dbAlias = {
   },
 };
 
+// шимы node-builtin'ов и браузер-неподходящих модулей: до их тел офлайн
+// не доходит (криптография — логин и импорт рейтингов, jsdom — импорт
+// игроков), но оценка модулей должна проходить в браузере
+const shimDir = path.join(offline, "shims");
+const shimAlias = {
+  name: "shims",
+  setup(build: esbuild.PluginBuild) {
+    const shim = (filter: RegExp, file: string) =>
+      build.onResolve({ filter }, () => ({ path: path.join(shimDir, file) }));
+    shim(/^node:path$/, "path.ts");
+    shim(/^node:crypto$/, "crypto.ts");
+    shim(/^crypto$/, "crypto.ts");
+    shim(/^node:fs$/, "test-db.ts"); // fs доходит только через test-db — шимим сразу его
+    shim(/\/test-db\.ts$/, "test-db.ts");
+    shim(/^jsdom$/, "jsdom.ts");
+  },
+};
+
 const common = {
   bundle: true,
   format: "esm" as const,
@@ -35,7 +53,9 @@ const common = {
   sourcemap: false,
   logLevel: "info" as const,
   alias: { "@db": path.join(offline, "sqlite-driver.ts") },
-  plugins: [dbAlias],
+  plugins: [dbAlias, shimAlias],
+  // define: репозитории ветвятся по NODE_ENV — в бандле всегда прод-ветка
+  define: { "process.env.NODE_ENV": '"browser"' },
 };
 
 await esbuild.build({

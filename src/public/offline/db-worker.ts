@@ -9,19 +9,29 @@
 //  - exportBytes                  → дамп БД (синк наверх)
 //  - flush                        → сброс дампа в OPFS немедленно
 import { createClientDb, type ClientDb, type DbHandle } from "./client-db.ts";
-import type DB from "./sqlite-driver.ts";
+import { setLiveDb } from "./sqlite-driver.ts";
 
 interface WorkerMessage {
   id: number;
-  op: "ensureDb" | "exec" | "transaction" | "exportBytes" | "flush";
+  op: "ensureDb" | "exec" | "transaction" | "exportBytes" | "flush" | "api" | "pending";
   method?: "run" | "get" | "all" | "exec";
   sql?: string;
   params?: unknown;
   statements?: [string, ...unknown[]][];
+  url?: string;
+  query?: string;
+  body?: string;
 }
 
 let clientDb: ClientDb | null = null;
 let handle: DbHandle | null = null;
+// реестр офлайн-обработчиков: сервисы обязаны собраться уже поверх
+// живой БД, поэтому модуль импортируется после setLiveDb
+interface OfflineApiLike {
+  handleOffline(method: string, url: string, query: string, body: string): Promise<{ status: number; json: unknown }>;
+  opLog: { pendingOps(): { ts: number }[] };
+}
+let api: OfflineApiLike | null = null;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 // хранилище не должно молча вычищаться браузером при нехватке места
@@ -128,7 +138,27 @@ self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
           });
         }
         handle = await clientDb.ensureDb();
+        // репозитории сервисов открывают «файл» — все получают живую БД
+        setLiveDb(handle.db);
+        const { OfflineApi } = await import("./api-handlers.ts");
+        api = new OfflineApi(handle.db);
         send(id, true, { result: { version: handle.version } });
+        return;
+      }
+
+      case "api": {
+        if (!api || !handle) throw new Error("db-not-ready");
+        const { method, url, query, body } = event.data as { method: string; url: string; query: string; body: string };
+        const result = await api.handleOffline(method, url, query, body);
+        if (method !== "GET") scheduleFlush();
+        // счётчик несинхронизированного хвоста — плашке главного потока
+        send(id, true, { result: { ...result, pending: api.opLog.pendingOps().length } });
+        return;
+      }
+
+      case "pending": {
+        if (!api) throw new Error("db-not-ready");
+        send(id, true, { result: { pending: api.opLog.pendingOps().length } });
         return;
       }
 
