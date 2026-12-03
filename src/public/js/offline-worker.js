@@ -12999,8 +12999,10 @@ var init_sqlite_driver = __esm({
       }
       /** Заменяет содержимое БД байтами дампа (import снапшота прода). */
       deserializeBytes(bytes) {
-        const ptr = sqlite3.wasm.allocFromTypedArray(bytes);
-        const rc = sqlite3.capi.sqlite3_deserialize(this.db, "main", ptr, bytes.length, bytes.length, 1);
+        const buf = new Uint8Array(bytes.length * 2);
+        buf.set(bytes);
+        const ptr = sqlite3.wasm.allocFromTypedArray(buf);
+        const rc = sqlite3.capi.sqlite3_deserialize(this.db, "main", ptr, bytes.length, buf.length, 1);
         if (rc !== 0) {
           throw new Error(`sqlite-driver: deserialize \u043D\u0435 \u0443\u0434\u0430\u043B\u0441\u044F, \u043A\u043E\u0434 ${rc}`);
         }
