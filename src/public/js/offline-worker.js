@@ -33095,6 +33095,8 @@ var init_api_handlers = __esm({
       { method: "GET", pattern: /^\/api\/matches\/unfinished$/, handle: ({ tournament: tournament2 }) => matchService.getAllUnfinished(tournament2) },
       { method: "GET", pattern: /^\/api\/matches\/bracket110$/, handle: ({ query, tournament: tournament2 }) => matchService.bracket110(tournament2, num(query.group)) },
       { method: "POST", pattern: /^\/api\/matches\/create$/, handle: ({ body }) => matchService.create(num(String(body.user_1_id)), num(String(body.user_2_id)), num(String(body.user_3_id)), num(String(body.user_4_id))) },
+      { method: "POST", pattern: /^\/api\/matches\/create110$/, handle: ({ body, tournament: tournament2 }) => matchService.create110(num(String(body.team_1_id)), num(String(body.team_2_id)), tournament2) },
+      { method: "POST", pattern: /^\/api\/games\/create110\/(\d+)$/, handle: ({ url }) => gameService.create110(num(url.match(/^\/api\/games\/create110\/(\d+)$/)[1])) },
       { method: "POST", pattern: /^\/api\/matches\/delete\/(\d+)$/, handle: ({ url }) => matchService.deleteById(num(url.match(/^\/api\/matches\/delete\/(\d+)$/)[1])) },
       // --- подбор (select.js): готовые игроки и вызов на корт ---
       { method: "GET", pattern: /^\/api\/common\/ready\/?$/, handle: ({ tournament: tournament2 }) => commonService.ready(tournament2) },

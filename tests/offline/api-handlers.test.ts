@@ -4,6 +4,8 @@ import { OfflineApi } from "../../src/public/offline/api-handlers.ts";
 import Repository from "../../src/repositories/common.ts";
 import UserService from "../../src/services/user.ts";
 import MatchService from "../../src/services/match.ts";
+import TeamService from "../../src/services/team.ts";
+import TeamUserService from "../../src/services/team-user.ts";
 import { clean } from "../helpers/migration.ts";
 
 // матч двух пар на текущем турнире
@@ -43,6 +45,33 @@ describe("офлайн-обработчики API", () => {
     await api.handleOffline("POST", "/api/games/current/decrease", q, "");
     const after = await api.handleOffline("GET", "/api/games/current", `match_id=${matchId}`, "");
     assert.strictEqual((after.json as { score_1: number }).score_1, 1);
+  });
+
+  it("create110 + games/create110 офлайн: матч и игра создаются, ops в журнале", async () => {
+    const userService = new UserService();
+    const ids: number[] = [];
+    for (let i = 1; i <= 4; i++) {
+      const { id } = await userService.create(`Игрок${i}`, "Имя", "Отчество", 500, i % 2 === 1 ? 1 : 0, 1, "1990-01-01");
+      ids.push(id);
+    }
+    await new TeamService().create(1, 1, "Команда 1", 1, 1);
+    await new TeamService().create(1, 1, "Команда 2", 2, 2);
+    const teamUsers = new TeamUserService();
+    await teamUsers.create(1, ids[0], 1);
+    await teamUsers.create(1, ids[1], 1);
+    await teamUsers.create(2, ids[2], 1);
+    await teamUsers.create(2, ids[3], 1);
+
+    const created = await api.handleOffline("POST", "/api/matches/create110", "tournament=1", JSON.stringify({team_1_id: 1, team_2_id: 2}));
+    assert.strictEqual(created.status, 200);
+    const matchId = (created.json as {id: number}).id;
+    assert.ok(matchId > 0);
+
+    const game = await api.handleOffline("POST", `/api/games/create110/${matchId}`, "", "");
+    assert.strictEqual(game.status, 200);
+    assert.ok((game.json as {id: number}).id > 0, "игра не создалась");
+
+    assert.ok(api.opLog.pendingOps().length >= 2, "операции не попали в журнал синка");
   });
 
   it("swap на 0:0 переносит чётность другому игроку пары", async () => {

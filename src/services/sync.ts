@@ -73,6 +73,10 @@ export const REPLAY: ReplayEntry[] = [
   }},
   {method: "POST", pattern: /^\/api\/matches\/create$/, handle: ({body}) =>
       matchService.create(num(String(body.user_1_id)), num(String(body.user_2_id)), num(String(body.user_3_id)), num(String(body.user_4_id)))},
+  {method: "POST", pattern: /^\/api\/matches\/create110$/, handle: ({body, tournament}) =>
+      matchService.create110(num(String(body.team_1_id)), num(String(body.team_2_id)), tournament)},
+  {method: "POST", pattern: /^\/api\/games\/create110\/(\d+)$/, handle: ({url}) =>
+      gameService.create110(num(url.match(/^\/api\/games\/create110\/(\d+)$/)![1]))},
   {method: "POST", pattern: /^\/api\/matches\/delete\/(\d+)$/, handle: ({url}) => matchService.deleteById(num(url.match(/^\/api\/matches\/delete\/(\d+)$/)![1]))},
 
   // --- корты ---

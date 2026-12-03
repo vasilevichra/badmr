@@ -65,7 +65,7 @@ var offlineApi = async (method, path, query, body) => {
   await ensureOffline();
   return rpc({ op: "api", method, url: path, query, body });
 };
-var offlineJq = (method, path, query, body) => {
+var offlineJq = (method, path, query, body, settings = {}) => {
   const d = $.Deferred();
   void offlineApi(method, path, query, body).then(({ status, json }) => {
     if (status === 200) {
@@ -76,7 +76,11 @@ var offlineJq = (method, path, query, body) => {
   }).catch((e) => {
     d.reject({ status: 0, responseJSON: { error: e.message }, getResponseHeader: () => null }, "error", e);
   });
-  return d.promise();
+  const promise = d.promise();
+  if (settings.success) promise.done(settings.success);
+  if (settings.error) promise.fail(settings.error);
+  if (settings.complete) promise.always(settings.complete);
+  return promise;
 };
 var activate = () => {
   if (active) return;
@@ -113,7 +117,7 @@ var installOfflineFetch = () => {
     if (isActive()) {
       if (!active) activate();
       const method = (settings.type ?? settings.method ?? "GET").toUpperCase();
-      return offlineJq(method, path, query, toJsonBody(settings.data));
+      return offlineJq(method, path, query, toJsonBody(settings.data), settings);
     }
     const jq = origAjax(...args);
     jq.fail((_xhr, textStatus) => {

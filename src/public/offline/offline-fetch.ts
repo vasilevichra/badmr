@@ -118,7 +118,11 @@ const offlineApi = async (method: string, path: string, query: string, body: str
 // ответ в форме jqXHR: resolve(data, 'success', xhrLike) питает и
 // колбэки $.post, и .done/.then вызывателей; ошибки — reject с фейковым
 // xhr, у которого читают status и responseJSON
-const offlineJq = (method: string, path: string, query: string, body: string): any => {
+const offlineJq = (method: string, path: string, query: string, body: string, settings: {
+  success?: unknown;
+  error?: unknown;
+  complete?: unknown;
+} = {}): any => {
   const d = $.Deferred();
   void offlineApi(method, path, query, body)
     .then(({ status, json }) => {
@@ -131,7 +135,14 @@ const offlineJq = (method: string, path: string, query: string, body: string): a
     .catch((e: Error) => {
       d.reject({ status: 0, responseJSON: { error: e.message }, getResponseHeader: () => null }, "error", e);
     });
-  return d.promise();
+  // success/error/complete из настроек jQuery обрабатывал в родном
+  // транспорте, который мы заменили: без ручной навески group.js
+  // (createMatch с success:) и $.post(url, {}, cb) молча теряют колбэки
+  const promise = d.promise();
+  if (settings.success) promise.done(settings.success);
+  if (settings.error) promise.fail(settings.error);
+  if (settings.complete) promise.always(settings.complete);
+  return promise;
 };
 
 const activate = (): void => {
@@ -189,7 +200,7 @@ export const installOfflineFetch = (): void => {
       // включаем режим и плашку здесь, идемпотентно
       if (!active) activate();
       const method = (settings.type ?? settings.method ?? "GET").toUpperCase();
-      return offlineJq(method, path, query, toJsonBody(settings.data));
+      return offlineJq(method, path, query, toJsonBody(settings.data), settings);
     }
 
     const jq = origAjax(...args);
