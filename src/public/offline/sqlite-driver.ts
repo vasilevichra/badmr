@@ -20,6 +20,17 @@ type Sqlite3 = any;
 
 let sqlite3: Sqlite3 | null = null;
 
+// живая локальная БД воркера: репозитории создают new DB(path) со своим
+// серверным путём — в офлайн-бандле все они обязаны получить одну и ту же
+// локальную БД, поэтому конструктор возвращает прикреплённый инстанс
+let live: DB | null = null;
+
+/** Прикрепляет живую локальную БД (вызывается в воркере после ensureDb,
+ *  до первого обращения к репозиториям). */
+export function setLiveDb(db: DB): void {
+  live = db;
+}
+
 /** Инициализация WASM-модуля — один раз до создания первого DB. */
 export async function initSqlite(): Promise<void> {
   if (sqlite3) return;
@@ -36,6 +47,10 @@ class DB {
   constructor(dbFilePath: string, vfs?: string) {
     if (!sqlite3) {
       throw new Error("sqlite-driver: сначала вызовите initSqlite()");
+    }
+    if (live) {
+      // репозитории не знают про офлайн: все открытия «файла» — одна БД
+      return live;
     }
     this.db = new sqlite3.oo1.DB(dbFilePath, "c", vfs);
   }

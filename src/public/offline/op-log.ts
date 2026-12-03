@@ -6,7 +6,7 @@
 //    миллисекунды сдвигает вторую запись на +1, порядок вставки сохранён);
 //  - clearOps удаляет применённый при синке префикс (ts <= upToTs),
 //    неотправленный хвост обязан пережить частично отклонённый синк.
-import DB from "./sqlite-driver.ts";
+import DB from "../../db.ts";
 
 export interface OpRecord {
   ts: number;
