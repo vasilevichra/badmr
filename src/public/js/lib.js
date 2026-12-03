@@ -1322,7 +1322,10 @@ $(document).on('click', '.tournament-calendar', function () {
 // осознанный обрыв запроса (перезагрузка страницы, refresh bootstrap-table)
 $(document).ajaxError((event, xhr, settings, errorThrown) => {
   if (xhr.status === 0 && errorThrown !== 'abort') {
-    showToast('Нет связи с сервером');
+    // в офлайн-режиме не-API запросы (карточка игрока /web/players и пр.)
+    // закономерно падают со статусом 0: тост «нет связи» там ложный —
+    // состояние уже показывает плашка офлайна
+    if (!window.__badmrOffline) showToast('Нет связи с сервером');
     return;
   } else if (xhr.status === 0) {
     return;

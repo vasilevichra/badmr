@@ -85,6 +85,7 @@ var offlineJq = (method, path, query, body, settings = {}) => {
 var activate = () => {
   if (active) return;
   active = true;
+  window.__badmrOffline = true;
   setMode("offline-clean");
   void ensureOffline().catch((e) => {
     if (e.message === "offline-db-locked") {
@@ -104,6 +105,7 @@ var prime = () => {
 };
 var deactivate = () => {
   active = false;
+  window.__badmrOffline = false;
   setMode("online");
 };
 var goOnline = deactivate;

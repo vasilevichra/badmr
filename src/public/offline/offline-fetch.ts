@@ -148,6 +148,9 @@ const offlineJq = (method: string, path: string, query: string, body: string, se
 const activate = (): void => {
   if (active) return;
   active = true;
+  // флаг для lib.js: не-API запросы (/web/players и пр.) перехватом не
+  // покрыты — их статус-0 сбой не должен давать тост «нет связи с сервером»
+  (window as unknown as { __badmrOffline: boolean }).__badmrOffline = true;
   setMode("offline-clean");
   void ensureOffline().catch((e: Error) => {
     // писатель один: лок держит вкладка за «судейским планшетом» —
@@ -179,6 +182,7 @@ const prime = (): void => {
 
 const deactivate = (): void => {
   active = false;
+  (window as unknown as { __badmrOffline: boolean }).__badmrOffline = false;
   setMode("online");
 };
 
