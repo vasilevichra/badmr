@@ -74,6 +74,24 @@ describe("офлайн-обработчики API", () => {
     assert.ok(api.opLog.pendingOps().length >= 2, "операции не попали в журнал синка");
   });
 
+  it("каркас страницы офлайн: settings/paid/played/users отвечают 200 — таблица игроков рендерится", async () => {
+    for (const [method, path] of [
+      ["GET", "/api/settings/?relevant=1&tournament=1"],
+      ["GET", "/api/tournaments/paid/?tournament=1"],
+      ["GET", "/api/tournaments/played/?tournament=1"],
+      ["GET", "/api/users/?tournament=1"],
+    ] as const) {
+      const [p, q] = [path.slice(0, path.indexOf("?")), path.slice(path.indexOf("?") + 1)];
+      const res = await api.handleOffline(method, p, q, "");
+      assert.strictEqual(res.status, 200, `${path} → ${res.status}`);
+      if (p.startsWith("/api/settings") || p === "/api/users/") {
+        assert.ok(Array.isArray(res.json), `${path} вернул не массив`);
+      } else {
+        assert.notStrictEqual(res.json, undefined, `${path} — пустой ответ`);
+      }
+    }
+  });
+
   it("swap на 0:0 переносит чётность другому игроку пары", async () => {
     const { matchId, userIds } = await seedMatch();
 

@@ -33045,7 +33045,7 @@ __export(api_handlers_exports, {
   OfflineApi: () => OfflineApi,
   REGISTRY: () => REGISTRY
 });
-var gameService, matchService, courtService2, stateService, commonService, num, str, REGISTRY, OfflineApi;
+var gameService, matchService, courtService2, stateService, commonService, userService, settingsService6, tournamentService3, num, str, REGISTRY, OfflineApi;
 var init_api_handlers = __esm({
   "src/public/offline/api-handlers.ts"() {
     "use strict";
@@ -33055,6 +33055,9 @@ var init_api_handlers = __esm({
     init_court2();
     init_state2();
     init_common2();
+    init_user2();
+    init_settings2();
+    init_tournament2();
     init_tournament_request();
     init_op_log();
     gameService = new game_default2();
@@ -33062,6 +33065,9 @@ var init_api_handlers = __esm({
     courtService2 = new court_default2();
     stateService = new state_default2();
     commonService = new common_default2();
+    userService = new user_default2();
+    settingsService6 = new settings_default2();
+    tournamentService3 = new tournament_default2();
     num = (v2) => Number(v2);
     str = (v2) => String(v2);
     REGISTRY = [
@@ -33100,6 +33106,12 @@ var init_api_handlers = __esm({
       { method: "POST", pattern: /^\/api\/matches\/delete\/(\d+)$/, handle: ({ url }) => matchService.deleteById(num(url.match(/^\/api\/matches\/delete\/(\d+)$/)[1])) },
       // --- подбор (select.js): готовые игроки и вызов на корт ---
       { method: "GET", pattern: /^\/api\/common\/ready\/?$/, handle: ({ tournament: tournament2 }) => commonService.ready(tournament2) },
+      // --- каркас страницы турнира (index.js): без этих GET Promise.all
+      // падает и renderPlayers не вызывается — таблица игроков исчезает ---
+      { method: "GET", pattern: /^\/api\/settings\/$/, handle: ({ query, tournament: tournament2 }) => settingsService6.getAll(tournament2, query.relevant !== void 0) },
+      { method: "GET", pattern: /^\/api\/tournaments\/paid\/$/, handle: ({ tournament: tournament2 }) => tournamentService3.isEveryonePaid(tournament2) },
+      { method: "GET", pattern: /^\/api\/tournaments\/played\/$/, handle: ({ tournament: tournament2 }) => tournamentService3.hasGames(tournament2) },
+      { method: "GET", pattern: /^\/api\/users\/$/, handle: ({ tournament: tournament2 }) => userService.getAll(tournament2) },
       // --- состояние и корты ---
       { method: "GET", pattern: /^\/api\/state\/select/, handle: () => ({ results: stateService.select() }) },
       { method: "GET", pattern: /^\/api\/courts\/?$/, handle: ({ tournament: tournament2 }) => courtService2.getAll(tournament2) },

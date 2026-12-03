@@ -10,6 +10,9 @@ import MatchService from "../../services/match.ts";
 import CourtService from "../../services/court.ts";
 import StateService from "../../services/state.ts";
 import CommonService from "../../services/common.ts";
+import UserService from "../../services/user.ts";
+import SettingsService from "../../services/settings.ts";
+import TournamentService from "../../services/tournament.ts";
 import requestedTournament from "../../tournament-request.ts";
 import type DB from "../../db.ts";
 import OpLog from "./op-log.ts";
@@ -19,6 +22,9 @@ const matchService = new MatchService();
 const courtService = new CourtService();
 const stateService = new StateService();
 const commonService = new CommonService();
+const userService = new UserService();
+const settingsService = new SettingsService();
+const tournamentService = new TournamentService();
 
 interface Ctx {
   url: string;
@@ -85,6 +91,14 @@ export const REGISTRY: Entry[] = [
 
   // --- подбор (select.js): готовые игроки и вызов на корт ---
   {method: "GET", pattern: /^\/api\/common\/ready\/?$/, handle: ({tournament}) => commonService.ready(tournament)},
+
+  // --- каркас страницы турнира (index.js): без этих GET Promise.all
+  // падает и renderPlayers не вызывается — таблица игроков исчезает ---
+  {method: "GET", pattern: /^\/api\/settings\/$/, handle: ({query, tournament}) =>
+      settingsService.getAll(tournament, query.relevant !== undefined)},
+  {method: "GET", pattern: /^\/api\/tournaments\/paid\/$/, handle: ({tournament}) => tournamentService.isEveryonePaid(tournament)},
+  {method: "GET", pattern: /^\/api\/tournaments\/played\/$/, handle: ({tournament}) => tournamentService.hasGames(tournament)},
+  {method: "GET", pattern: /^\/api\/users\/$/, handle: ({tournament}) => userService.getAll(tournament)},
 
   // --- состояние и корты ---
   {method: "GET", pattern: /^\/api\/state\/select/, handle: () => ({results: stateService.select()})},
