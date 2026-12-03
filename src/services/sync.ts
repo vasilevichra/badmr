@@ -15,7 +15,6 @@
 import GameService from './game.ts';
 import MatchService from './match.ts';
 import CourtService from './court.ts';
-import StateService from './state.ts';
 import CommonService from './common.ts';
 import requestedTournament from '../tournament-request.ts';
 import SyncRepo from '../repositories/sync.ts';
@@ -47,7 +46,6 @@ export interface ReplayEntry {
 const gameService = new GameService();
 const matchService = new MatchService();
 const courtService = new CourtService();
-const stateService = new StateService();
 const commonService = new CommonService();
 
 const num = (v: string | undefined): number => Number(v);
@@ -84,9 +82,6 @@ export const REPLAY: ReplayEntry[] = [
   {method: "POST", pattern: /^\/api\/courts\/disable$/, handle: ({tournament}) => courtService.disableAll(tournament)},
   {method: "POST", pattern: /^\/api\/courts\/disable\/(\d+)$/, handle: ({url, tournament}) => courtService.disable(num(url.match(/^\/api\/courts\/disable\/(\d+)$/)![1]), tournament)},
   {method: "POST", pattern: /^\/api\/courts\/delete\/(\d+)$/, handle: ({url}) => courtService.delete(num(url.match(/^\/api\/courts\/delete\/(\d+)$/)![1]))},
-
-  // --- состояние (restore) ---
-  {method: "POST", pattern: /^\/api\/state\/select/, handle: () => stateService.select()},
 ];
 
 export type ApplyResult = {

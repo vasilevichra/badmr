@@ -12,7 +12,7 @@
 //  - offline-clean   — офлайн без изменений.
 declare const $: any;
 
-export type Mode = "online" | "offline-pending" | "offline-clean";
+export type Mode = "online" | "offline-pending" | "offline-clean" | "locked";
 
 let mode: Mode = "online";
 
@@ -54,8 +54,14 @@ const rpc = <T>(msg: Record<string, unknown>): Promise<T> =>
 
 export { rpc };
 
-/** Готовность локальной БД воркера — нужна и синку (задача 10). */
-export const ensureOffline = (): Promise<unknown> => (dbReady ??= rpc({ op: "ensureDb" }));
+/** Готовность локальной БД воркера — нужна и синку (задача 10).
+ *  Отказ (например, offline-db-locked) не кэшируется навсегда: лок может
+ *  освободиться — повторная попытка при следующем обращении. */
+export const ensureOffline = (): Promise<unknown> =>
+  (dbReady ??= rpc({ op: "ensureDb" }).catch((e: Error) => {
+    dbReady = null;
+    throw e;
+  }));
 
 /** Журнал несинхронизированных операций — счётчик для плашки. */
 export const pendingCount = (): Promise<number> =>
@@ -119,7 +125,14 @@ const activate = (): void => {
   if (active) return;
   active = true;
   setMode("offline-clean");
-  void ensureOffline();
+  void ensureOffline().catch((e: Error) => {
+    // писатель один: лок держит вкладка за «судейским планшетом» —
+    // этой вкладке остаётся только чтение, сообщаем плашкой
+    if (e.message === "offline-db-locked") {
+      active = false;
+      setMode("locked");
+    }
+  });
 };
 
 const deactivate = (): void => {

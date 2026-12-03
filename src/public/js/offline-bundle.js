@@ -1,3 +1,6 @@
+/* badmr:setImmediate-polyfill */
+if (typeof setImmediate === 'undefined') { globalThis.setImmediate = (fn, ...args) => setTimeout(fn, 0, ...args); }
+
 // src/public/offline/offline-fetch.ts
 var mode = "online";
 var setMode = (next) => {
@@ -27,7 +30,10 @@ var rpc = (msg) => new Promise((resolve, reject) => {
   pending.set(id, { resolve, reject });
   getWorker().postMessage({ id, ...msg });
 });
-var ensureOffline = () => dbReady ??= rpc({ op: "ensureDb" });
+var ensureOffline = () => dbReady ??= rpc({ op: "ensureDb" }).catch((e) => {
+  dbReady = null;
+  throw e;
+});
 var pendingCount = () => rpc({ op: "pending" }).then((r) => r.pending).catch(() => 0);
 var active = false;
 var isActive = () => active || navigator.onLine === false;
@@ -67,7 +73,12 @@ var activate = () => {
   if (active) return;
   active = true;
   setMode("offline-clean");
-  void ensureOffline();
+  void ensureOffline().catch((e) => {
+    if (e.message === "offline-db-locked") {
+      active = false;
+      setMode("locked");
+    }
+  });
 };
 var deactivate = () => {
   active = false;
@@ -116,8 +127,8 @@ var plateButton = () => document.getElementById("offline-plate-sync");
 var show = (text, withButton, kind) => {
   const p = plate();
   if (!p) return;
-  p.classList.remove("d-none", "off", "syncing", "conflict");
-  p.classList.add(kind === "sync" ? "syncing" : kind);
+  p.classList.remove("d-none", "off", "syncing", "conflict", "locked");
+  p.classList.add(kind);
   plateText().textContent = text;
   plateButton().classList.toggle("d-none", !withButton);
 };
@@ -126,12 +137,25 @@ var refreshPending = async () => {
   const pending2 = await pendingCount();
   show(pending2 > 0 ? `\u041E\u0444\u043B\u0430\u0439\u043D \u2014 ${pending2} \u043D\u0435\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0445` : "\u041E\u0444\u043B\u0430\u0439\u043D", true, "off");
 };
+var failedTs = 0;
 var syncNow = async () => {
   show("\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F\u2026", false, "sync");
+  if (failedTs > 0) {
+    await rpc({ op: "skipOp", ts: failedTs }).catch(() => {
+    });
+    failedTs = 0;
+  }
   try {
-    const r = await rpc({ op: "sync", csrfToken: csrfToken() });
-    if (r.status === 409 || r.status === 422) {
-      show("\u041A\u043E\u043D\u0444\u043B\u0438\u043A\u0442 \u2014 \u0434\u0430\u043D\u043D\u044B\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B, \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0441\u0447\u0451\u0442", true, "conflict");
+    const r = await rpc(
+      { op: "sync", csrfToken: csrfToken() }
+    );
+    if (r.status === 409) {
+      show("\u041A\u043E\u043D\u0444\u043B\u0438\u043A\u0442 \u2014 \u0434\u0430\u043D\u043D\u044B\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B \u0441 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0441\u0438\u043D\u043A", true, "conflict");
+      return;
+    }
+    if (r.status === 422) {
+      failedTs = r.failedTs;
+      show("\u041A\u043E\u043D\u0444\u043B\u0438\u043A\u0442 \u2014 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u043D\u0435 \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u043B\u0430\u0441\u044C; \u043A\u043D\u043E\u043F\u043A\u0430 \u043F\u0440\u043E\u043F\u0443\u0441\u0442\u0438\u0442 \u0435\u0451 \u0438 \u0434\u043E\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u0435\u0442", true, "conflict");
       return;
     }
     if (navigator.onLine) {
@@ -146,8 +170,11 @@ var syncNow = async () => {
 };
 var installSyncUi = () => {
   window.addEventListener("badmr:offline-mode", (event) => {
-    if (event.detail === "online") {
+    const detail = event.detail;
+    if (detail === "online") {
       hide();
+    } else if (detail === "locked") {
+      show("\u041E\u0444\u043B\u0430\u0439\u043D-\u0440\u0435\u0436\u0438\u043C \u0443\u0436\u0435 \u0430\u043A\u0442\u0438\u0432\u0435\u043D \u0432 \u0434\u0440\u0443\u0433\u043E\u0439 \u0432\u043A\u043B\u0430\u0434\u043A\u0435", false, "locked");
     } else {
       void refreshPending();
     }

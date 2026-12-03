@@ -4506,3 +4506,8 @@ body.phone .tournament-bracket-pocket-mobile::before {
   background: var(--bs-danger);
   color: #fff;
 }
+
+.offline-plate.locked {
+  background: var(--bs-secondary);
+  color: #fff;
+}

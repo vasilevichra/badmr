@@ -44,6 +44,13 @@ describe("SyncService.applyOps", () => {
     }
   });
 
+  it("обратный паритет: в REPLAY нет маршрутов без клиентского twin (мёртвый реплей)", () => {
+    for (const entry of REPLAY) {
+      const twin = REGISTRY.find(r => r.method === entry.method && r.pattern.source === entry.pattern.source);
+      assert.ok(twin, `в REPLAY лишний маршрут ${entry.method} ${entry.pattern} — клиент его не пишет в журнал`);
+    }
+  });
+
   it("два increase из журнала: счёт 2, data_version вырос на 2", async () => {
     const matchId = await seedMatch();
     const inc = op("/api/games/current/increase", `match_id=${matchId}&team_number=1`);

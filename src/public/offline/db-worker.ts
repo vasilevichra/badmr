@@ -14,7 +14,7 @@ import type { OpRecord } from "./op-log.ts";
 
 interface WorkerMessage {
   id: number;
-  op: "ensureDb" | "exec" | "transaction" | "exportBytes" | "flush" | "api" | "pending" | "sync";
+  op: "ensureDb" | "exec" | "transaction" | "exportBytes" | "flush" | "api" | "pending" | "sync" | "skipOp";
   method?: "run" | "get" | "all" | "exec";
   sql?: string;
   params?: unknown;
@@ -23,6 +23,7 @@ interface WorkerMessage {
   query?: string;
   body?: string;
   csrfToken?: string;
+  ts?: number;
 }
 
 let clientDb: ClientDb | null = null;
@@ -31,7 +32,7 @@ let handle: DbHandle | null = null;
 // живой БД, поэтому модуль импортируется после setLiveDb
 interface OfflineApiLike {
   handleOffline(method: string, url: string, query: string, body: string): Promise<{ status: number; json: unknown }>;
-  opLog: { pendingOps(): OpRecord[] };
+  opLog: { pendingOps(): OpRecord[]; clearOps(upToTs: number): void };
 }
 let api: OfflineApiLike | null = null;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -110,7 +111,7 @@ const scheduleFlush = () => {
     void (async () => {
       if (!handle) return;
       await (await getOpfs()).write(handle.db.serializeBytes());
-    })();
+    })().catch((e: Error) => console.error("opfs flush:", e.message));
   }, 1000);
 };
 
@@ -118,22 +119,30 @@ interface SyncResult {
   status: number;
   applied: number;
   version: number;
+  failedTs: number;
   pending: number;
 }
 
 // синк наверх: реплей журнала на сервере, затем свежий снапшот вниз.
-// Сервер — истина: после реплея локальная БД целиком заменяется дампов
+// Сервер — истина: после реплея локальная БД целиком заменяется дампом
 // прода (протухшие рейтинги, чужие изменения). op_log — клиентская
 // таблица, в дампе сервера её нет: неуспевший примениться хвост журнала
 // переносится в новую БД вручную (в т.ч. записи, добавленные во время
 // синка), 409 сохраняет журнал целиком — судья может повторить синк.
+//
+// Инвариант против повторного реплея: применённый префикс журнала
+// снимается (clearOps) и сбрасывается в OPFS сразу после подтверждения
+// сервера, ДО скачивания снапшота. Иначе обрыв между POST и снапшотом
+// (шаткий wifi — целевой сценарий) оставил бы полный журнал при
+// протухшей версии: следующий синк реплеил бы счёт повторно.
 const syncUp = async (csrfToken: string): Promise<SyncResult> => {
   if (!api || !handle) throw new Error("db-not-ready");
-  const ops = api.opLog.pendingOps();
   let applied = 0;
-  // ts последней операции, применённой на сервере; всё, что больше, — хвост
-  let appliedUpTo = 0;
+  let failedTs = 0;
   let status = 200;
+  const ops = api.opLog.pendingOps();
+  const flush = async () => (await getOpfs()).write(handle!.db.serializeBytes());
+
   if (ops.length) {
     const res = await fetch("/api/sync/ops", {
       method: "POST",
@@ -146,16 +155,21 @@ const syncUp = async (csrfToken: string): Promise<SyncResult> => {
       const body = await res.json() as { applied: number; failedOp?: { ts: number } };
       status = 422;
       applied = body.applied;
-      appliedUpTo = body.failedOp?.ts ?? 0;
+      // упавшая операция остаётся в журнале: её можно пропустить
+      // (op 'skipOp') или повторить после исправления
+      failedTs = body.failedOp?.ts ?? 0;
+      api.opLog.clearOps(failedTs - 1);
+      await flush();
     } else if (res.ok) {
       applied = ((await res.json()) as { applied: number }).applied;
-      appliedUpTo = ops[ops.length - 1].ts;
+      api.opLog.clearOps(ops[ops.length - 1].ts);
+      await flush();
     } else {
       throw new Error(`синк не удался: ${res.status}`);
     }
   }
 
-  const tail = api.opLog.pendingOps().filter(o => o.ts > appliedUpTo);
+  const tail = api.opLog.pendingOps();
   const snap = await fetch("/api/sync/snapshot");
   if (!snap.ok) {
     throw new Error(`снапшот недоступен: ${snap.status}`);
@@ -169,16 +183,26 @@ const syncUp = async (csrfToken: string): Promise<SyncResult> => {
   for (const op of tail) {
     log.appendOp(op);
   }
-  await (await getOpfs()).write(handle.db.serializeBytes());
-  return {status, applied, version, pending: log.pendingOps().length};
+  await flush();
+  return {status, applied, version, failedTs, pending: log.pendingOps().length};
 };
 
 const send = (id: number, ok: boolean, payload: object = {}) => {
   (self as unknown as Worker).postMessage({ id, ok, ...payload });
 };
 
-self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
+// Операции, пришедшие во время синка, встают в очередь: apply/mutate
+// между вычислением хвоста журнала и заменой БД снапшотом потерялись бы —
+// и состояние, и запись журнала. После синка переисполняются по порядку.
+const deferred: { data: WorkerMessage }[] = [];
+let syncing = false;
+
+const handleMessage = async (event: MessageEvent<WorkerMessage>): Promise<void> => {
   const { id, op } = event.data;
+  if (syncing && op !== "sync") {
+    deferred.push({ data: event.data });
+    return;
+  }
   try {
     switch (op) {
       case "ensureDb": {
@@ -224,8 +248,28 @@ self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
       }
 
       case "sync": {
-        const result = await syncUp((event.data as { csrfToken: string }).csrfToken ?? "");
-        send(id, true, { result });
+        syncing = true;
+        try {
+          const result = await syncUp((event.data as { csrfToken: string }).csrfToken ?? "");
+          send(id, true, { result });
+        } finally {
+          syncing = false;
+          const queued = deferred.splice(0);
+          for (const item of queued) {
+            // переисполняем через тот же обработчик: БД уже заменена снапшотом
+            void handleMessage({ data: item.data } as MessageEvent<WorkerMessage>);
+          }
+        }
+        return;
+      }
+
+      case "skipOp": {
+        if (!api || !handle) throw new Error("db-not-ready");
+        // судья решил забыть упавшую операцию (I4-тупик: иначе она блокирует
+        // синк навсегда); хвост после неё остаётся
+        api.opLog.clearOps((event.data as { ts: number }).ts);
+        await (await getOpfs()).write(handle!.db.serializeBytes());
+        send(id, true, { result: { pending: api.opLog.pendingOps().length } });
         return;
       }
 
@@ -264,4 +308,8 @@ self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
   } catch (error) {
     send(id, false, { error: (error as Error).message ?? String(error) });
   }
+};
+
+self.onmessage = (event: MessageEvent<WorkerMessage>): void => {
+  void handleMessage(event);
 };

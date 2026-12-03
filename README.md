@@ -211,5 +211,5 @@ PWA-режим для судейства в залах без стабильно
 ### Сборка клиентского бандла
 
 `npm run build:client` (esbuild, `src/bin/build-client.ts`) собирает
-`src/public/offline/*` в `public/offline/offline-bundle.js` и воркер —
+`src/public/offline/*` в `src/public/js/offline-bundle.js` и `offline-worker.js` —
 запускать после правок офлайн-кода.

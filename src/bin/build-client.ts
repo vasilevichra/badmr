@@ -56,6 +56,13 @@ const common = {
   plugins: [dbAlias, shimAlias],
   // define: репозитории ветвятся по NODE_ENV — в бандле всегда прод-ветка
   define: { "process.env.NODE_ENV": '"browser"' },
+  // в браузерном воркере setImmediate нет, а сервисы его используют
+  // (пересчёт рейтинга) — без полифила запись игры офлайн падает
+  banner: {
+    js: "/* badmr:setImmediate-polyfill */\n" +
+        "if (typeof setImmediate === 'undefined') { " +
+        "globalThis.setImmediate = (fn, ...args) => setTimeout(fn, 0, ...args); }",
+  },
 };
 
 await esbuild.build({

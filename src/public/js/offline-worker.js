@@ -1,3 +1,5 @@
+/* badmr:setImmediate-polyfill */
+if (typeof setImmediate === 'undefined') { globalThis.setImmediate = (fn, ...args) => setTimeout(fn, 0, ...args); }
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -33169,15 +33171,16 @@ var scheduleFlush = () => {
     void (async () => {
       if (!handle) return;
       await (await getOpfs()).write(handle.db.serializeBytes());
-    })();
+    })().catch((e) => console.error("opfs flush:", e.message));
   }, 1e3);
 };
 var syncUp = async (csrfToken) => {
   if (!api || !handle) throw new Error("db-not-ready");
-  const ops = api.opLog.pendingOps();
   let applied = 0;
-  let appliedUpTo = 0;
+  let failedTs = 0;
   let status = 200;
+  const ops = api.opLog.pendingOps();
+  const flush = async () => (await getOpfs()).write(handle.db.serializeBytes());
   if (ops.length) {
     const res = await fetch("/api/sync/ops", {
       method: "POST",
@@ -33190,15 +33193,18 @@ var syncUp = async (csrfToken) => {
       const body = await res.json();
       status = 422;
       applied = body.applied;
-      appliedUpTo = body.failedOp?.ts ?? 0;
+      failedTs = body.failedOp?.ts ?? 0;
+      api.opLog.clearOps(failedTs - 1);
+      await flush();
     } else if (res.ok) {
       applied = (await res.json()).applied;
-      appliedUpTo = ops[ops.length - 1].ts;
+      api.opLog.clearOps(ops[ops.length - 1].ts);
+      await flush();
     } else {
       throw new Error(`\u0441\u0438\u043D\u043A \u043D\u0435 \u0443\u0434\u0430\u043B\u0441\u044F: ${res.status}`);
     }
   }
-  const tail = api.opLog.pendingOps().filter((o) => o.ts > appliedUpTo);
+  const tail = api.opLog.pendingOps();
   const snap = await fetch("/api/sync/snapshot");
   if (!snap.ok) {
     throw new Error(`\u0441\u043D\u0430\u043F\u0448\u043E\u0442 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D: ${snap.status}`);
@@ -33212,14 +33218,20 @@ var syncUp = async (csrfToken) => {
   for (const op of tail) {
     log.appendOp(op);
   }
-  await (await getOpfs()).write(handle.db.serializeBytes());
-  return { status, applied, version, pending: log.pendingOps().length };
+  await flush();
+  return { status, applied, version, failedTs, pending: log.pendingOps().length };
 };
 var send = (id, ok, payload = {}) => {
   self.postMessage({ id, ok, ...payload });
 };
-self.onmessage = async (event) => {
+var deferred = [];
+var syncing = false;
+var handleMessage = async (event) => {
   const { id, op } = event.data;
+  if (syncing && op !== "sync") {
+    deferred.push({ data: event.data });
+    return;
+  }
   try {
     switch (op) {
       case "ensureDb": {
@@ -33260,8 +33272,24 @@ self.onmessage = async (event) => {
         return;
       }
       case "sync": {
-        const result = await syncUp(event.data.csrfToken ?? "");
-        send(id, true, { result });
+        syncing = true;
+        try {
+          const result = await syncUp(event.data.csrfToken ?? "");
+          send(id, true, { result });
+        } finally {
+          syncing = false;
+          const queued = deferred.splice(0);
+          for (const item of queued) {
+            void handleMessage({ data: item.data });
+          }
+        }
+        return;
+      }
+      case "skipOp": {
+        if (!api || !handle) throw new Error("db-not-ready");
+        api.opLog.clearOps(event.data.ts);
+        await (await getOpfs()).write(handle.db.serializeBytes());
+        send(id, true, { result: { pending: api.opLog.pendingOps().length } });
         return;
       }
       case "exec": {
@@ -33296,6 +33324,9 @@ self.onmessage = async (event) => {
   } catch (error) {
     send(id, false, { error: error.message ?? String(error) });
   }
+};
+self.onmessage = (event) => {
+  void handleMessage(event);
 };
 /*! Bundled license information:
 

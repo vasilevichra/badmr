@@ -26,7 +26,6 @@ const PRECACHE = [
   '/js/offline-worker.js',
   '/offline/sqlite3.wasm',
   '/offline',
-  '/manifest.webmanifest',
   '/assets/icons/favicon.png',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
@@ -56,6 +55,21 @@ self.addEventListener('fetch', (event) => {
 
   // API — всегда сеть: кешированный ответ API врёт о состоянии турнира
   if (url.pathname.startsWith('/api/')) return;
+
+  // сборочные артефакты офлайна: network-first — после релиза бандл
+  // обязан обновиться, офлайн отдаём последний закешированный
+  if (url.pathname.startsWith('/js/offline-')) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req) as Promise<Response>)
+    );
+    return;
+  }
 
   // навигации (HTML): онлайн — сеть и пополнение кеша для страниц
   // турниров; офлайн — последний закешированный HTML, без него — заглушка

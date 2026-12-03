@@ -6,7 +6,9 @@
 //  - скрыта                      — онлайн;
 //  - «офлайн — N несинхронизированных» + кнопка — офлайн;
 //  - «Синхронизация…»            — синк в полёте;
-//  - «Конфликт — данные обновлены, проверьте счёт» — 409/422 от сервера.
+//  - «Конфликт — данные обновлены, проверьте счёт» — 409/422 от сервера,
+//    кнопка: повторный синк (409) или пропуск упавшей операции (422);
+//  - «уже активен в другой вкладке» — offline-db-locked, только чтение.
 import { pendingCount, rpc, goOnline } from "./offline-fetch.ts";
 
 const csrfToken = (): string =>
@@ -16,11 +18,11 @@ const plate = (): HTMLElement | null => document.getElementById("offline-plate")
 const plateText = (): HTMLElement | null => document.getElementById("offline-plate-text");
 const plateButton = (): HTMLElement | null => document.getElementById("offline-plate-sync");
 
-const show = (text: string, withButton: boolean, kind: "off" | "sync" | "conflict"): void => {
+const show = (text: string, withButton: boolean, kind: "off" | "sync" | "conflict" | "locked"): void => {
   const p = plate();
   if (!p) return;
-  p.classList.remove("d-none", "off", "syncing", "conflict");
-  p.classList.add(kind === "sync" ? "syncing" : kind);
+  p.classList.remove("d-none", "off", "syncing", "conflict", "locked");
+  p.classList.add(kind);
   plateText()!.textContent = text;
   plateButton()!.classList.toggle("d-none", !withButton);
 };
@@ -32,13 +34,28 @@ const refreshPending = async (): Promise<void> => {
   show(pending > 0 ? `Офлайн — ${pending} несинхронизированных` : "Офлайн", true, "off");
 };
 
+// ts упавшей операции (422): следующее нажатие кнопки пропускает её
+// и досинхронизирует хвост — иначе она блокирует синк навсегда
+let failedTs = 0;
+
 /** Синк сейчас: кнопка и авто-синк по online. */
 export const syncNow = async (): Promise<void> => {
   show("Синхронизация…", false, "sync");
+  if (failedTs > 0) {
+    // пропуск упавшей операции по решению судьи (кнопка в конфликте)
+    await rpc({ op: "skipOp", ts: failedTs }).catch(() => {});
+    failedTs = 0;
+  }
   try {
-    const r = await rpc<{ status: number; pending: number }>({ op: "sync", csrfToken: csrfToken() });
-    if (r.status === 409 || r.status === 422) {
-      show("Конфликт — данные обновлены, проверьте счёт", true, "conflict");
+    const r = await rpc<{ status: number; pending: number; failedTs: number }>(
+        { op: "sync", csrfToken: csrfToken() });
+    if (r.status === 409) {
+      show("Конфликт — данные обновлены с другого устройства, повторите синк", true, "conflict");
+      return;
+    }
+    if (r.status === 422) {
+      failedTs = r.failedTs;
+      show("Конфликт — операция не применилась; кнопка пропустит её и досинхронизирует", true, "conflict");
       return;
     }
     if (navigator.onLine) {
@@ -56,8 +73,11 @@ export const syncNow = async (): Promise<void> => {
 
 export const installSyncUi = (): void => {
   window.addEventListener("badmr:offline-mode", (event: Event) => {
-    if ((event as CustomEvent<string>).detail === "online") {
+    const detail = (event as CustomEvent<string>).detail;
+    if (detail === "online") {
       hide();
+    } else if (detail === "locked") {
+      show("Офлайн-режим уже активен в другой вкладке", false, "locked");
     } else {
       void refreshPending();
     }

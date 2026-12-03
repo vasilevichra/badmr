@@ -90,6 +90,30 @@ describe("Sync routes", () => {
     }
   });
 
+  it("snapshot не содержит креденшелы и ПДн — дамп доступен любому залогиненному", async () => {
+    // дамп качает любой зарегистрированный игрок — секретов в нём быть не должно
+    db.run(`UPDATE user SET hashed_password = x'00', phone = '+79001234567',
+            email = 'a@b.cd', tg_id = '100', vk_id = '200'
+            WHERE id = (SELECT id FROM user LIMIT 1)`);
+    const res = await fetch(`${base}/api/sync/snapshot`);
+    assert.strictEqual(res.status, 200);
+
+    const tmp = ".data/snapshot-pii.sqlite3";
+    fs.writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
+    try {
+      const dump = new DatabaseSync(tmp);
+      const row = dump.prepare(
+          "SELECT hashed_password, phone, email, tg_id, vk_id FROM user WHERE id = (SELECT min(id) FROM user)",
+      ).get() as Record<string, unknown>;
+      for (const col of ["hashed_password", "phone", "email", "tg_id", "vk_id"]) {
+        assert.ok(row[col] === null, `в дампе утекает ${col}`);
+      }
+      dump.close();
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+  });
+
   it("успешная мутация через res.promise увеличивает data_version ровно на 1", async () => {
     const matchId = await seedMatch();
     const before = dataVersion();
