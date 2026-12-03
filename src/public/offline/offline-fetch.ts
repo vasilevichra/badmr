@@ -158,6 +158,11 @@ const activate = (): void => {
     if (e.message === "offline-db-locked") {
       active = false;
       setMode("locked");
+    } else {
+      // локальная БД не поднялась (нет снапшота: аноним или первый
+      // визит мимо сети; падение воркера): страница выглядит живой,
+      // но все запросы мертвы — причина должна быть на плашке
+      window.dispatchEvent(new CustomEvent("badmr:offline-error", { detail: e.message }));
     }
   });
 };

@@ -82,6 +82,11 @@ export const installSyncUi = (): void => {
       void refreshPending();
     }
   });
+  // локальная БД не поднялась: без причины на плашке страница выглядит
+  // живой, но таблица игроков и всё остальное молча не рендерятся
+  window.addEventListener("badmr:offline-error", (event: Event) => {
+    show(`Офлайн недоступен: ${(event as CustomEvent<string>).detail}`, false, "off");
+  });
   // сеть вернулась: сначала авто-синк, перехватчик снимется сам после 200
   window.addEventListener("online", () => void syncNow());
   plateButton()?.addEventListener("click", () => void syncNow());

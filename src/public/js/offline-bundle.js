@@ -91,6 +91,8 @@ var activate = () => {
     if (e.message === "offline-db-locked") {
       active = false;
       setMode("locked");
+    } else {
+      window.dispatchEvent(new CustomEvent("badmr:offline-error", { detail: e.message }));
     }
   });
 };
@@ -205,6 +207,9 @@ var installSyncUi = () => {
     } else {
       void refreshPending();
     }
+  });
+  window.addEventListener("badmr:offline-error", (event) => {
+    show(`\u041E\u0444\u043B\u0430\u0439\u043D \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D: ${event.detail}`, false, "off");
   });
   window.addEventListener("online", () => void syncNow());
   plateButton()?.addEventListener("click", () => void syncNow());
