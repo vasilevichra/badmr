@@ -61,4 +61,19 @@ describe("OfflineDB (sqlite-driver)", () => {
     assert.strictEqual(dst.get<{ n: number }>("SELECT count(*) AS n FROM t")?.n, 1);
     assert.strictEqual(dst.get<{ v: string }>("SELECT v FROM t LIMIT 1")?.v, "snap");
   });
+
+  it("после deserializeBytes запись возможна (szBuf ≠ размер дампа)", () => {
+    // memdb растёт только в пределах szBuf из sqlite3_deserialize: если
+    // он равен размеру дампа, первая же запись даёт SQLITE_FULL
+    // (кейс: op_log создаётся сразу после импорта снапшота в ensureDb)
+    const src = new DB(":memory:");
+    src.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
+    src.run("INSERT INTO t (v) VALUES (?)", ["snap"]);
+
+    const dst = new DB(":memory:");
+    dst.deserializeBytes(src.serializeBytes());
+    dst.exec("CREATE TABLE IF NOT EXISTS op_log (ts INTEGER PRIMARY KEY)");
+    dst.run("INSERT INTO op_log (ts) VALUES (?)", [1]);
+    assert.strictEqual(dst.get<{ n: number }>("SELECT count(*) AS n FROM op_log")?.n, 1);
+  });
 });

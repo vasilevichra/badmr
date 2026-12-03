@@ -102,9 +102,15 @@ class DB {
   /** Заменяет содержимое БД байтами дампа (import снапшота прода). */
   deserializeBytes(bytes: Uint8Array): void {
     // FREEONCLOSE: sqlite освобождает кучу за собой; без выделения в
-    // WASM-куче биндинг не принимает байты (ожидает WasmPointer)
-    const ptr = sqlite3.wasm.allocFromTypedArray(bytes);
-    const rc = sqlite3.capi.sqlite3_deserialize(this.db, "main", ptr, bytes.length, bytes.length, 1);
+    // WASM-куче биндинг не принимает байты (ожидает WasmPointer).
+    // szBuf — потолок роста memdb: равный размеру дампа, он делает БД
+    // read-only по факту — первая же запись после импорта даёт
+    // SQLITE_FULL (кейс: op_log в ensureDb). Запас = x2: офлайн-дельты
+    // — килобайты, снапшот прода ~3.4 МБ.
+    const buf = new Uint8Array(bytes.length * 2);
+    buf.set(bytes);
+    const ptr = sqlite3.wasm.allocFromTypedArray(buf);
+    const rc = sqlite3.capi.sqlite3_deserialize(this.db, "main", ptr, bytes.length, buf.length, 1);
     if (rc !== 0) {
       throw new Error(`sqlite-driver: deserialize не удался, код ${rc}`);
     }
