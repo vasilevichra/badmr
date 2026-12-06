@@ -63,7 +63,11 @@ var toJsonBody = (data) => {
 };
 var offlineApi = async (method, path, query, body) => {
   await ensureOffline();
-  return rpc({ op: "api", method, url: path, query, body });
+  const result = await rpc({ op: "api", method, url: path, query, body });
+  if (method !== "GET") {
+    window.dispatchEvent(new CustomEvent("badmr:pending", { detail: result.pending }));
+  }
+  return result;
 };
 var offlineJq = (method, path, query, body, settings = {}) => {
   const d = $.Deferred();
@@ -178,12 +182,12 @@ var restore = () => {
   plateButton().classList.toggle("d-none", !last.withButton);
 };
 var retryTimer = null;
-var scheduleRetry = () => {
+var scheduleRetry = (delay = 3e4) => {
   if (retryTimer || !navigator.onLine) return;
   retryTimer = setTimeout(() => {
     retryTimer = null;
     void syncNow();
-  }, 3e4);
+  }, delay);
 };
 var refreshPending = async () => {
   const pending2 = await pendingCount();
@@ -237,9 +241,19 @@ var installSyncUi = () => {
     show(`\u041E\u0444\u043B\u0430\u0439\u043D \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D: ${event.detail}`, false, "off");
   });
   window.addEventListener("online", () => void syncNow());
+  window.addEventListener("badmr:pending", (event) => {
+    const pending2 = event.detail;
+    show(pending2 > 0 ? `\u2195 ${pending2}` : "", false, "off");
+    if (pending2 > 0 && navigator.onLine) scheduleRetry(2e3);
+  });
   plateButton()?.addEventListener("click", () => void syncNow());
   if (navigator.onLine === false) {
     void refreshPending();
+  } else {
+    void ensureOffline().then(async () => {
+      if (navigator.onLine && await pendingCount() > 0) void syncNow();
+    }).catch(() => {
+    });
   }
   document.addEventListener("show.bs.modal", () => {
     modalOpen = true;

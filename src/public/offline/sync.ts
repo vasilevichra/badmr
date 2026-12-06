@@ -9,7 +9,7 @@
 //  - «Конфликт — данные обновлены, проверьте счёт» — 409/422 от сервера,
 //    кнопка: повторный синк (409) или пропуск упавшей операции (422);
 //  - «уже активен в другой вкладке» — offline-db-locked, только чтение.
-import { pendingCount, rpc, goOnline } from "./offline-fetch.ts";
+import { pendingCount, rpc, goOnline, ensureOffline } from "./offline-fetch.ts";
 
 const csrfToken = (): string =>
     document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") ?? "";
@@ -50,12 +50,12 @@ const restore = (): void => {
 // авто-повтор синка: судья кнопку не жмёт, а если сеть вернулась раньше
 // сервера (или 409 разрешился на той стороне), хвост должен дотянуться сам
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
-const scheduleRetry = (): void => {
+const scheduleRetry = (delay = 30_000): void => {
   if (retryTimer || !navigator.onLine) return;
   retryTimer = setTimeout(() => {
     retryTimer = null;
     void syncNow();
-  }, 30_000);
+  }, delay);
 };
 
 const refreshPending = async (): Promise<void> => {
@@ -122,10 +122,28 @@ export const installSyncUi = (): void => {
   });
   // сеть вернулась: сначала авто-синк, перехватчик снимется сам после 200
   window.addEventListener("online", () => void syncNow());
+  // мутация в офлайне: обновляем счётчик и пробуем синк без события
+  // online — перехват мог включиться от разового сбоя при живой сети,
+  // тогда без этого хвост не уйдёт никогда (регрессия приёмки 07.12:
+  // матч остался в журнале планшета, таблица у всех устарела)
+  window.addEventListener("badmr:pending", (event: Event) => {
+    const pending = (event as CustomEvent<number>).detail;
+    show(pending > 0 ? `↕ ${pending}` : "", false, "off");
+    // короткая пауза: судья сохраняет геймы пачкой, синкаем после серии
+    if (pending > 0 && navigator.onLine) scheduleRetry(2_000);
+  });
   plateButton()?.addEventListener("click", () => void syncNow());
   // страница открылась уже в авиарежиме: событие offline не придёт
   if (navigator.onLine === false) {
     void refreshPending();
+  } else {
+    // хвост из прошлой сессии: перехват остался активен после сбоя,
+    // события online не было — досинхронизируем при загрузке страницы
+    void ensureOffline()
+        .then(async () => {
+          if (navigator.onLine && (await pendingCount()) > 0) void syncNow();
+        })
+        .catch(() => {});
   }
   // события bootstrap всплывают: любая модалка на время открытия прячет
   // плашку (иначе её fullscreen-шапка с крестиком уезжает под плашку)

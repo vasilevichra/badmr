@@ -113,7 +113,14 @@ interface ApiResult {
 
 const offlineApi = async (method: string, path: string, query: string, body: string): Promise<ApiResult> => {
   await ensureOffline();
-  return rpc<ApiResult>({ op: "api", method, url: path, query, body });
+  const result = await rpc<ApiResult>({ op: "api", method, url: path, query, body });
+  // мутация в офлайне: плашке — счётчик хвоста, синку — повод дотянуть
+  // его самому: события online может не быть (перехват включился от
+  // разового сбоя при живой сети), кнопки у обычного офлайна нет
+  if (method !== "GET") {
+    window.dispatchEvent(new CustomEvent("badmr:pending", { detail: result.pending }));
+  }
+  return result;
 };
 
 // ответ в форме jqXHR: resolve(data, 'success', xhrLike) питает и
