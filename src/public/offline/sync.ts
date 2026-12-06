@@ -47,9 +47,22 @@ const restore = (): void => {
   plateButton()!.classList.toggle("d-none", !last.withButton);
 };
 
+// авто-повтор синка: судья кнопку не жмёт, а если сеть вернулась раньше
+// сервера (или 409 разрешился на той стороне), хвост должен дотянуться сам
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+const scheduleRetry = (): void => {
+  if (retryTimer || !navigator.onLine) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void syncNow();
+  }, 30_000);
+};
+
 const refreshPending = async (): Promise<void> => {
   const pending = await pendingCount();
-  show(pending > 0 ? `Офлайн — ${pending} несинхронизированных` : "Офлайн", true, "off");
+  // обычный офлайн — только полоска-индикатор и счётчик хвоста, без
+  // слова «Офлайн» и кнопки: синк стартует сам по событию online
+  show(pending > 0 ? `↕ ${pending}` : "", false, "off");
 };
 
 // ts упавшей операции (422): следующее нажатие кнопки пропускает её
@@ -69,6 +82,7 @@ export const syncNow = async (): Promise<void> => {
         { op: "sync", csrfToken: csrfToken() });
     if (r.status === 409) {
       show("Конфликт — данные обновлены с другого устройства, повторите синк", true, "conflict");
+      scheduleRetry();
       return;
     }
     if (r.status === 422) {
@@ -85,6 +99,7 @@ export const syncNow = async (): Promise<void> => {
     }
     await refreshPending();
   } catch {
+    scheduleRetry();
     await refreshPending();
   }
 };

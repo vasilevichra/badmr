@@ -177,9 +177,17 @@ var restore = () => {
   plateText().textContent = last.text;
   plateButton().classList.toggle("d-none", !last.withButton);
 };
+var retryTimer = null;
+var scheduleRetry = () => {
+  if (retryTimer || !navigator.onLine) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void syncNow();
+  }, 3e4);
+};
 var refreshPending = async () => {
   const pending2 = await pendingCount();
-  show(pending2 > 0 ? `\u041E\u0444\u043B\u0430\u0439\u043D \u2014 ${pending2} \u043D\u0435\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0445` : "\u041E\u0444\u043B\u0430\u0439\u043D", true, "off");
+  show(pending2 > 0 ? `\u2195 ${pending2}` : "", false, "off");
 };
 var failedTs = 0;
 var syncNow = async () => {
@@ -195,6 +203,7 @@ var syncNow = async () => {
     );
     if (r.status === 409) {
       show("\u041A\u043E\u043D\u0444\u043B\u0438\u043A\u0442 \u2014 \u0434\u0430\u043D\u043D\u044B\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B \u0441 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0441\u0438\u043D\u043A", true, "conflict");
+      scheduleRetry();
       return;
     }
     if (r.status === 422) {
@@ -209,6 +218,7 @@ var syncNow = async () => {
     }
     await refreshPending();
   } catch {
+    scheduleRetry();
     await refreshPending();
   }
 };
