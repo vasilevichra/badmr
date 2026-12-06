@@ -1964,6 +1964,28 @@ body.phone .select-board-score {
   grid-column: span 4;
 }
 
+/* калибровка: серая подпись всегда видна (внутри полосы она обрезалась бы
+   при нулевой ширине), полоса — индикатором рядом; ряд сетки между шапкой
+   карточки (город) и плиткой «Информация» */
+.pw-calib {
+  grid-column: span 12;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pw-calib-label {
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+  white-space: nowrap;
+}
+
+.pw-calib .progress {
+  flex: 1 1 auto;
+  height: 0.5rem;
+  min-width: 0;
+}
+
 .pw-fact {
   display: flex;
   justify-content: space-between;

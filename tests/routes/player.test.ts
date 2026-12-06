@@ -305,10 +305,11 @@ describe("Player page", () => {
     const html = await res.text();
 
     assert.strictEqual(res.status, 200);
-    assert.match(html, /Калибровка \(1 из 3\)/);
+    // подпись — вне полосы (серая), полоса — отдельным рядом между шапкой и плиткой
+    assert.match(html, /class="pw-calib-label">Калибровка \(1 из 3\)/);
     assert.match(html, /aria-valuenow="33"/);
     // ширина полосы заполнения привязана к прогрессу серии
-    assert.match(html, /class="progress-bar" role="progressbar" style="width: 33%"/);
+    assert.match(html, /<div class="progress-bar" style="width: 33%"><\/div>/);
   });
 
   it("должен показать калибровку сразу после добавления игрока на турнир", async () => {

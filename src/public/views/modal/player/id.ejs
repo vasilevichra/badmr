@@ -58,8 +58,25 @@
                             </form>
                         </div>
 
+                        <% // критерии калибровки: сид без матча, протухший рейтинг или идущая серия;
+                           // серия отображается накопленная (stale=1), у сида и протухшего — 0;
+                           // в завершённом/отменённом турнире прогресс калибровки не показываем %>
+                        <% const calibrating = !current_tournament_finished && calibration && calibration_matches > 0 && (calibration.is_seed === 1 || calibration.outdated === 1 || (calibration.stale === 1 && calibration.series <= calibration_matches)); %>
+                        <% const cal_series = calibration && calibration.outdated !== 1 && calibration.stale === 1 ? calibration.series : 0; %>
+                        <% if (calibrating) { %>
+                        <% // полоска калибровки — отдельным рядом сетки между шапкой
+                           // (город) и плиткой «Информация»; подпись — не внутри
+                           // полосы: при нулевой ширине overflow:hidden её обрезал бы %>
+                        <div class="pw-calib">
+                            <span class="pw-calib-label">Калибровка (<%= cal_series %> из <%= calibration_matches %>)</span>
+                            <div class="progress" role="progressbar" aria-label="Калибровка" aria-valuenow="<%= Math.round(cal_series / calibration_matches * 100) %>" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar" style="width: <%= Math.round(cal_series / calibration_matches * 100) %>%"></div>
+                            </div>
+                        </div>
+                        <% } %>
+
                         <% // Плитка «Информация»: день рождения, телефон, почта,
-                           // аккаунт ЛАБ, привязки VK/TG, прогресс калибровки %>
+                           // аккаунт ЛАБ, привязки VK/TG %>
                         <div class="pw-tile pw-tile-facts">
                             <div class="pw-cap">Информация</div>
                             <% const monthArray = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября',
@@ -141,16 +158,6 @@
                                     <% } %>
                                 <% } %>
                             </div>
-                            <% // критерии калибровки: сид без матча, протухший рейтинг или идущая серия;
-                               // серия отображается накопленная (stale=1), у сида и протухшего — 0;
-                               // в завершённом/отменённом турнире прогресс калибровки не показываем %>
-                            <% const calibrating = !current_tournament_finished && calibration && calibration_matches > 0 && (calibration.is_seed === 1 || calibration.outdated === 1 || (calibration.stale === 1 && calibration.series <= calibration_matches)); %>
-                            <% const cal_series = calibration && calibration.outdated !== 1 && calibration.stale === 1 ? calibration.series : 0; %>
-                            <% if (calibrating) { %>
-                            <div class="progress mt-2">
-                                <div class="progress-bar" role="progressbar" style="width: <%= Math.round(cal_series / calibration_matches * 100) %>%" aria-valuenow="<%= Math.round(cal_series / calibration_matches * 100) %>" aria-valuemin="0" aria-valuemax="100">Калибровка (<%= cal_series %> из <%= calibration_matches %>)</div>
-                            </div>
-                            <% } %>
                         </div>
 
                         <% if (worst_opponents.length) { %>
