@@ -50,7 +50,7 @@ var splitUrl = (u) => {
   const i = u.indexOf("?");
   return i === -1 ? { path: u, query: "" } : { path: u.slice(0, i), query: u.slice(i + 1) };
 };
-var isApi = (path) => path.startsWith("/api/");
+var isApi = (path) => path.startsWith("/api/") || /^\/web\/players\/\d+$/.test(path);
 var toJsonBody = (data) => {
   if (data == null) return "";
   if (typeof data === "string") {

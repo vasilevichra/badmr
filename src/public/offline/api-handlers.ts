@@ -26,6 +26,37 @@ const userService = new UserService();
 const settingsService = new SettingsService();
 const tournamentService = new TournamentService();
 
+// значения в карточке — пользовательские данные из БД: экранируем
+const esc = (s: unknown): string => String(s ?? "")
+    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+/** Упрощённая карточка игрока для офлайна: серверная (EJS) недоступна
+ *  без сети, а судье нужны имя, рейтинг и активность. График рейтинга и
+ *  «соседи по столу» остаются онлайн-функциями. */
+const playerCardHtml = (userId: number, tournament: number | undefined): string => {
+  const u = userService.getById(userId) as
+      { lastname: string; firstname: string; patronymic: string | null; birthday: string; age: number; city: string | null } | undefined;
+  if (!u) {
+    return `<div class="p-3 text-muted">Игрок #${userId} не найден в локальной базе</div>`;
+  }
+  const rating = userService.getRating(userId) as { rating: number } | undefined;
+  const matches = userService.getMatchesCount(userId, tournament) as { count: number };
+  const games = userService.getGamesCount(userId, tournament) as { count: number };
+  const fio = [u.lastname, u.firstname, u.patronymic].filter(Boolean).map(esc).join(" ");
+  const rows: string[] = [];
+  if (rating) rows.push(`<dt class="col-6">Рейтинг</dt><dd class="col-6">${esc(rating.rating)}</dd>`);
+  if (u.city) rows.push(`<dt class="col-6">Город</dt><dd class="col-6">${esc(u.city)}</dd>`);
+  if (u.birthday) rows.push(`<dt class="col-6">Дата рождения</dt><dd class="col-6">${esc(u.birthday)} (${esc(u.age)})</dd>`);
+  rows.push(`<dt class="col-6">Матчей на турнире</dt><dd class="col-6">${esc(matches.count)}</dd>`);
+  rows.push(`<dt class="col-6">Игр на турнире</dt><dd class="col-6">${esc(games.count)}</dd>`);
+  return `<div class="p-3">
+    <h5 class="mb-3">${fio}</h5>
+    <dl class="row mb-0">${rows.join("")}</dl>
+    <p class="text-muted small mt-3 mb-0">Офлайн-карточка: график рейтинга и полная история — онлайн</p>
+  </div>`;
+};
+
 interface Ctx {
   url: string;
   query: Record<string, string>;
@@ -94,6 +125,10 @@ export const REGISTRY: Entry[] = [
 
   // --- каркас страницы турнира (index.js): без этих GET Promise.all
   // падает и renderPlayers не вызывается — таблица игроков исчезает ---
+  // карточка игрока — не /api/*, но перехватывается: офлайн из неё
+  // делаем упрощённую (playerCardHtml), полную рендерит только сервер
+  {method: "GET", pattern: /^\/web\/players\/(\d+)$/, handle: ({url, tournament}) =>
+      playerCardHtml(num(url.match(/^\/web\/players\/(\d+)$/)![1]), tournament)},
   {method: "GET", pattern: /^\/api\/settings\/$/, handle: ({query, tournament}) =>
       settingsService.getAll(tournament, query.relevant !== undefined)},
   {method: "GET", pattern: /^\/api\/tournaments\/paid\/$/, handle: ({tournament}) => tournamentService.isEveryonePaid(tournament)},

@@ -89,7 +89,8 @@ const splitUrl = (u: string): { path: string; query: string } => {
   return i === -1 ? { path: u, query: "" } : { path: u.slice(0, i), query: u.slice(i + 1) };
 };
 
-const isApi = (path: string): boolean => path.startsWith("/api/");
+const isApi = (path: string): boolean =>
+    path.startsWith("/api/") || /^\/web\/players\/\d+$/.test(path);
 
 // тело запроса приводится к одному формату журнала (JSON-строка):
 // jQuery к этому моменту мог уже сериализовать данные в urlencoded

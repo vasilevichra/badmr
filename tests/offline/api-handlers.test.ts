@@ -92,6 +92,14 @@ describe("офлайн-обработчики API", () => {
     }
   });
 
+  it("карточка игрока офлайн: /web/players/<id> отдаёт HTML с ФИО", async () => {
+    const { userIds } = await seedMatch();
+    const res = await api.handleOffline("GET", `/web/players/${userIds[0]}`, "tournament=1", "");
+    assert.strictEqual(res.status, 200);
+    assert.ok(typeof res.json === "string" && res.json.includes("Тестов"), "карточка без ФИО");
+    assert.ok((res.json as string).includes("Матчей на турнире"), "нет счётчика матчей");
+  });
+
   it("swap на 0:0 переносит чётность другому игроку пары", async () => {
     const { matchId, userIds } = await seedMatch();
 

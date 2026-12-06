@@ -33045,7 +33045,7 @@ __export(api_handlers_exports, {
   OfflineApi: () => OfflineApi,
   REGISTRY: () => REGISTRY
 });
-var gameService, matchService, courtService2, stateService, commonService, userService, settingsService6, tournamentService3, num, str, REGISTRY, OfflineApi;
+var gameService, matchService, courtService2, stateService, commonService, userService, settingsService6, tournamentService3, esc, playerCardHtml, num, str, REGISTRY, OfflineApi;
 var init_api_handlers = __esm({
   "src/public/offline/api-handlers.ts"() {
     "use strict";
@@ -33068,6 +33068,28 @@ var init_api_handlers = __esm({
     userService = new user_default2();
     settingsService6 = new settings_default2();
     tournamentService3 = new tournament_default2();
+    esc = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+    playerCardHtml = (userId, tournament2) => {
+      const u = userService.getById(userId);
+      if (!u) {
+        return `<div class="p-3 text-muted">\u0418\u0433\u0440\u043E\u043A #${userId} \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u0431\u0430\u0437\u0435</div>`;
+      }
+      const rating = userService.getRating(userId);
+      const matches = userService.getMatchesCount(userId, tournament2);
+      const games = userService.getGamesCount(userId, tournament2);
+      const fio = [u.lastname, u.firstname, u.patronymic].filter(Boolean).map(esc).join(" ");
+      const rows = [];
+      if (rating) rows.push(`<dt class="col-6">\u0420\u0435\u0439\u0442\u0438\u043D\u0433</dt><dd class="col-6">${esc(rating.rating)}</dd>`);
+      if (u.city) rows.push(`<dt class="col-6">\u0413\u043E\u0440\u043E\u0434</dt><dd class="col-6">${esc(u.city)}</dd>`);
+      if (u.birthday) rows.push(`<dt class="col-6">\u0414\u0430\u0442\u0430 \u0440\u043E\u0436\u0434\u0435\u043D\u0438\u044F</dt><dd class="col-6">${esc(u.birthday)} (${esc(u.age)})</dd>`);
+      rows.push(`<dt class="col-6">\u041C\u0430\u0442\u0447\u0435\u0439 \u043D\u0430 \u0442\u0443\u0440\u043D\u0438\u0440\u0435</dt><dd class="col-6">${esc(matches.count)}</dd>`);
+      rows.push(`<dt class="col-6">\u0418\u0433\u0440 \u043D\u0430 \u0442\u0443\u0440\u043D\u0438\u0440\u0435</dt><dd class="col-6">${esc(games.count)}</dd>`);
+      return `<div class="p-3">
+    <h5 class="mb-3">${fio}</h5>
+    <dl class="row mb-0">${rows.join("")}</dl>
+    <p class="text-muted small mt-3 mb-0">\u041E\u0444\u043B\u0430\u0439\u043D-\u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430: \u0433\u0440\u0430\u0444\u0438\u043A \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0430 \u0438 \u043F\u043E\u043B\u043D\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u2014 \u043E\u043D\u043B\u0430\u0439\u043D</p>
+  </div>`;
+    };
     num = (v2) => Number(v2);
     str = (v2) => String(v2);
     REGISTRY = [
@@ -33108,6 +33130,9 @@ var init_api_handlers = __esm({
       { method: "GET", pattern: /^\/api\/common\/ready\/?$/, handle: ({ tournament: tournament2 }) => commonService.ready(tournament2) },
       // --- каркас страницы турнира (index.js): без этих GET Promise.all
       // падает и renderPlayers не вызывается — таблица игроков исчезает ---
+      // карточка игрока — не /api/*, но перехватывается: офлайн из неё
+      // делаем упрощённую (playerCardHtml), полную рендерит только сервер
+      { method: "GET", pattern: /^\/web\/players\/(\d+)$/, handle: ({ url, tournament: tournament2 }) => playerCardHtml(num(url.match(/^\/web\/players\/(\d+)$/)[1]), tournament2) },
       { method: "GET", pattern: /^\/api\/settings\/$/, handle: ({ query, tournament: tournament2 }) => settingsService6.getAll(tournament2, query.relevant !== void 0) },
       { method: "GET", pattern: /^\/api\/tournaments\/paid\/$/, handle: ({ tournament: tournament2 }) => tournamentService3.isEveryonePaid(tournament2) },
       { method: "GET", pattern: /^\/api\/tournaments\/played\/$/, handle: ({ tournament: tournament2 }) => tournamentService3.hasGames(tournament2) },
