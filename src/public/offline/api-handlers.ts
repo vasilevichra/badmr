@@ -38,7 +38,9 @@ const playerCardHtml = (userId: number, tournament: number | undefined): string 
   const u = userService.getById(userId) as
       { lastname: string; firstname: string; patronymic: string | null; birthday: string; age: number; city: string | null } | undefined;
   if (!u) {
-    return `<div class="p-3 text-muted">Игрок #${userId} не найден в локальной базе</div>`;
+    return `<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content"><div class="modal-body p-3 text-muted">Игрок #${userId} не найден в локальной базе</div></div>
+    </div>`;
   }
   const rating = userService.getRating(userId) as { rating: number } | undefined;
   const matches = userService.getMatchesCount(userId, tournament) as { count: number };
@@ -50,10 +52,20 @@ const playerCardHtml = (userId: number, tournament: number | undefined): string 
   if (u.birthday) rows.push(`<dt class="col-6">Дата рождения</dt><dd class="col-6">${esc(u.birthday)} (${esc(u.age)})</dd>`);
   rows.push(`<dt class="col-6">Матчей на турнире</dt><dd class="col-6">${esc(matches.count)}</dd>`);
   rows.push(`<dt class="col-6">Игр на турнире</dt><dd class="col-6">${esc(games.count)}</dd>`);
-  return `<div class="p-3">
-    <h5 class="mb-3">${fio}</h5>
-    <dl class="row mb-0">${rows.join("")}</dl>
-    <p class="text-muted small mt-3 mb-0">Офлайн-карточка: график рейтинга и полная история — онлайн</p>
+  // обёртка обязательна: bootstrap в _showElement ищет .modal-dialog
+  // (this._dialog) — без неё findOne кидает исключение до
+  // classList.add("show"), модалка остаётся с opacity:0 (серый экран)
+  return `<div class="modal-dialog modal-xl modal-fullscreen-md-down modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">${fio}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+      </div>
+      <div class="modal-body">
+        <dl class="row mb-0">${rows.join("")}</dl>
+        <p class="text-muted small mt-3 mb-0">Офлайн-карточка: график рейтинга и полная история — онлайн</p>
+      </div>
+    </div>
   </div>`;
 };
 

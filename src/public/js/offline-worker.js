@@ -33072,7 +33072,9 @@ var init_api_handlers = __esm({
     playerCardHtml = (userId, tournament2) => {
       const u = userService.getById(userId);
       if (!u) {
-        return `<div class="p-3 text-muted">\u0418\u0433\u0440\u043E\u043A #${userId} \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u0431\u0430\u0437\u0435</div>`;
+        return `<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content"><div class="modal-body p-3 text-muted">\u0418\u0433\u0440\u043E\u043A #${userId} \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u0431\u0430\u0437\u0435</div></div>
+    </div>`;
       }
       const rating = userService.getRating(userId);
       const matches = userService.getMatchesCount(userId, tournament2);
@@ -33084,10 +33086,17 @@ var init_api_handlers = __esm({
       if (u.birthday) rows.push(`<dt class="col-6">\u0414\u0430\u0442\u0430 \u0440\u043E\u0436\u0434\u0435\u043D\u0438\u044F</dt><dd class="col-6">${esc(u.birthday)} (${esc(u.age)})</dd>`);
       rows.push(`<dt class="col-6">\u041C\u0430\u0442\u0447\u0435\u0439 \u043D\u0430 \u0442\u0443\u0440\u043D\u0438\u0440\u0435</dt><dd class="col-6">${esc(matches.count)}</dd>`);
       rows.push(`<dt class="col-6">\u0418\u0433\u0440 \u043D\u0430 \u0442\u0443\u0440\u043D\u0438\u0440\u0435</dt><dd class="col-6">${esc(games.count)}</dd>`);
-      return `<div class="p-3">
-    <h5 class="mb-3">${fio}</h5>
-    <dl class="row mb-0">${rows.join("")}</dl>
-    <p class="text-muted small mt-3 mb-0">\u041E\u0444\u043B\u0430\u0439\u043D-\u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430: \u0433\u0440\u0430\u0444\u0438\u043A \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0430 \u0438 \u043F\u043E\u043B\u043D\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u2014 \u043E\u043D\u043B\u0430\u0439\u043D</p>
+      return `<div class="modal-dialog modal-xl modal-fullscreen-md-down modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">${fio}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="\u0417\u0430\u043A\u0440\u044B\u0442\u044C"></button>
+      </div>
+      <div class="modal-body">
+        <dl class="row mb-0">${rows.join("")}</dl>
+        <p class="text-muted small mt-3 mb-0">\u041E\u0444\u043B\u0430\u0439\u043D-\u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430: \u0433\u0440\u0430\u0444\u0438\u043A \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0430 \u0438 \u043F\u043E\u043B\u043D\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u2014 \u043E\u043D\u043B\u0430\u0439\u043D</p>
+      </div>
+    </div>
   </div>`;
     };
     num = (v2) => Number(v2);

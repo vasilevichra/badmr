@@ -98,6 +98,8 @@ describe("офлайн-обработчики API", () => {
     assert.strictEqual(res.status, 200);
     assert.ok(typeof res.json === "string" && res.json.includes("Тестов"), "карточка без ФИО");
     assert.ok((res.json as string).includes("Матчей на турнире"), "нет счётчика матчей");
+    // без .modal-dialog bootstrap в _showElement кидает до classList.add("show")
+    assert.ok((res.json as string).includes("modal-dialog"), "нет обёртки модалки");
   });
 
   it("swap на 0:0 переносит чётность другому игроку пары", async () => {
