@@ -156,12 +156,27 @@ var plateButton = () => document.getElementById("offline-plate-sync");
 var show = (text, withButton, kind) => {
   const p = plate();
   if (!p) return;
+  last = { text, withButton, kind };
   p.classList.remove("d-none", "off", "syncing", "conflict", "locked");
   p.classList.add(kind);
+  p.classList.toggle("d-none", modalOpen);
   plateText().textContent = text;
   plateButton().classList.toggle("d-none", !withButton);
 };
-var hide = () => plate()?.classList.add("d-none");
+var hide = () => {
+  last = null;
+  plate()?.classList.add("d-none");
+};
+var modalOpen = false;
+var last = null;
+var restore = () => {
+  const p = plate();
+  if (!p || modalOpen || !last) return;
+  p.classList.remove("d-none", "off", "syncing", "conflict", "locked");
+  p.classList.add(last.kind);
+  plateText().textContent = last.text;
+  plateButton().classList.toggle("d-none", !last.withButton);
+};
 var refreshPending = async () => {
   const pending2 = await pendingCount();
   show(pending2 > 0 ? `\u041E\u0444\u043B\u0430\u0439\u043D \u2014 ${pending2} \u043D\u0435\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0445` : "\u041E\u0444\u043B\u0430\u0439\u043D", true, "off");
@@ -216,6 +231,14 @@ var installSyncUi = () => {
   if (navigator.onLine === false) {
     void refreshPending();
   }
+  document.addEventListener("show.bs.modal", () => {
+    modalOpen = true;
+    plate()?.classList.add("d-none");
+  });
+  document.addEventListener("hidden.bs.modal", () => {
+    modalOpen = false;
+    restore();
+  });
 };
 
 // src/public/offline/offline-main.ts

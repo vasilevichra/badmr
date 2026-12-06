@@ -21,13 +21,31 @@ const plateButton = (): HTMLElement | null => document.getElementById("offline-p
 const show = (text: string, withButton: boolean, kind: "off" | "sync" | "conflict" | "locked"): void => {
   const p = plate();
   if (!p) return;
+  last = { text, withButton, kind };
   p.classList.remove("d-none", "off", "syncing", "conflict", "locked");
   p.classList.add(kind);
+  p.classList.toggle("d-none", modalOpen);
   plateText()!.textContent = text;
   plateButton()!.classList.toggle("d-none", !withButton);
 };
 
-const hide = (): void => plate()?.classList.add("d-none");
+const hide = (): void => {
+  last = null;
+  plate()?.classList.add("d-none");
+};
+
+// пока открыта модалка (карточка игрока на телефоне — fullscreen), её
+// шапка с крестиком попадает под плашку: прячем на время и восстанавливаем
+let modalOpen = false;
+let last: { text: string; withButton: boolean; kind: "off" | "sync" | "conflict" | "locked" } | null = null;
+const restore = (): void => {
+  const p = plate();
+  if (!p || modalOpen || !last) return;
+  p.classList.remove("d-none", "off", "syncing", "conflict", "locked");
+  p.classList.add(last.kind);
+  plateText()!.textContent = last.text;
+  plateButton()!.classList.toggle("d-none", !last.withButton);
+};
 
 const refreshPending = async (): Promise<void> => {
   const pending = await pendingCount();
@@ -94,4 +112,14 @@ export const installSyncUi = (): void => {
   if (navigator.onLine === false) {
     void refreshPending();
   }
+  // события bootstrap всплывают: любая модалка на время открытия прячет
+  // плашку (иначе её fullscreen-шапка с крестиком уезжает под плашку)
+  document.addEventListener("show.bs.modal", () => {
+    modalOpen = true;
+    plate()?.classList.add("d-none");
+  });
+  document.addEventListener("hidden.bs.modal", () => {
+    modalOpen = false;
+    restore();
+  });
 };
